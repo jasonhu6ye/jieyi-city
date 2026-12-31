@@ -12,14 +12,16 @@ const FIELD = {
   bell: [['裂钟坑', '一口大钟倒扣着，里面有光。'], ['停转的经轮塔', '齿轮咬着齿轮，谁也不让。'], ['烧毁的香料仓', '空气是甜的，也是苦的。'], ['禁声地窖', '墙上写满了没说出口的话。']],
   salt: [['第九跑道', '跑道灯一盏一盏往远处灭。'], ['关闸的免税廊', '自动门开了又关，像在叹气。'], ['雷达废墟', '屏幕上还有一架飞机在盘旋。'], ['行李分拣井', '传送带通向很深的地方。']],
   alga: [['过度生长的隧道', '墙在很慢地呼吸。'], ['腐果林', '落地的果子还在做梦。'], ['发酵池底', '气泡里裹着人声。'], ['根系档案层', '根把每个字都读了一遍。']],
-  orbit: [['失压的货舱', '工具箱绕着你转。'], ['撕裂的帆面', '太阳从裂口里看进来。'], ['碎片环', '一颗螺丝以每秒七公里路过。'], ['天听旧核', '它记得每一个来过的人。']]
+  orbit: [['失压的货舱', '工具箱绕着你转。'], ['撕裂的帆面', '太阳从裂口里看进来。'], ['碎片环', '一颗螺丝以每秒七公里路过。'], ['天听旧核', '它记得每一个来过的人。']],
+  void: [['回声冢', '每一句没说完的话，都插了一块牌子。'], ['换名所', '柜台后面的名牌全是空的。'], ['长夜坡底', '黑得能听见自己眨眼。'], ['没有编号的一层', '电梯按钮上只有一个凹下去的印子。']]
 };
 // 敌人：m 机械 b 生物 g 人 p 程序。每座城市有 4 种当地的，其余是到处都有的
 const KD = { m: ['机械', 'gear', 'gear', '怕黑入'], b: ['变异生物', 'bio', 'bio', '常蓄力重击'], g: ['人', 'skull', 'cloth', '会给自己包扎'], p: ['失控程序', 'optic', 'memo', '怕黑入，出手快'] };
 const LOCAL = {
   home: [['催收无人机', 'm'], ['井下讨债客', 'g'], ['雨水鼠王', 'b'], ['迷路的导航', 'p']], hill: [['发疯的采茶机', 'm'], ['雾豹', 'b'], ['断网隐士', 'g'], ['过期主播', 'p']], reef: [['锈锚打捞机', 'm'], ['电鳗群', 'b'], ['沉船匪', 'g'], ['假灯塔', 'p']], sand: [['镜阵哨兵', 'm'], ['沙下长虫', 'b'], ['劫水帮', 'g'], ['海市蜃楼', 'p']],
   rust: [['半截推土机', 'm'], ['酸蛙', 'b'], ['拆机帮', 'g'], ['点名广播', 'p']], glass: [['裁切臂', 'm'], ['玻璃蜂', 'b'], ['偷影子的人', 'g'], ['慢半拍的倒影', 'p']], pole: [['巡逻雪橇', 'm'], ['冰蛛', 'b'], ['逃出来的实验员', 'g'], ['叫醒铃', 'p']], hang: [['失速滑翔机', 'm'], ['谷底蝠群', 'b'], ['割绳党', 'g'], ['三天前的你', 'p']],
-  bell: [['发条武僧', 'm'], ['铜甲虫', 'b'], ['叛逃的敲钟人', 'g'], ['第十三声', 'p']], salt: [['失控牵引车', 'm'], ['跑道秃鹫', 'b'], ['劫机未遂者', 'g'], ['幽灵航班', 'p']], alga: [['长了苔的收割机', 'm'], ['菌毯', 'b'], ['被接管的园丁', 'g'], ['果子的梦', 'p']], orbit: [['拆站机器人', 'm'], ['真空水母', 'b'], ['断缆宇航员', 'g'], ['天听的耳朵', 'p']]
+  bell: [['发条武僧', 'm'], ['铜甲虫', 'b'], ['叛逃的敲钟人', 'g'], ['第十三声', 'p']], salt: [['失控牵引车', 'm'], ['跑道秃鹫', 'b'], ['劫机未遂者', 'g'], ['幽灵航班', 'p']], alga: [['长了苔的收割机', 'm'], ['菌毯', 'b'], ['被接管的园丁', 'g'], ['果子的梦', 'p']], orbit: [['拆站机器人', 'm'], ['真空水母', 'b'], ['断缆宇航员', 'g'], ['天听的耳朵', 'p']],
+  void: [['没有铭牌的押运机', 'm'], ['吃字的蛾', 'b'], ['收名人', 'g'], ['一句没说完的话', 'p'], ['拔了线的哨兵', 'm'], ['碎纸机', 'm'], ['空转的留声机', 'm'], ['磨编号的砂轮', 'm'], ['断头路灯', 'm'], ['灯下的长影', 'b'], ['哑鸦', 'b'], ['缄口藤', 'b'], ['墙里的手', 'b'], ['饿了四十天的狗', 'b'], ['冒用你名字的人', 'g'], ['蒙眼的保镖', 'g'], ['把脸卖掉的人', 'g'], ['催名的差役', 'g'], ['不肯醒的守夜人', 'g'], ['空号', 'p'], ['第六十一秒', 'p'], ['被剪掉的片段', 'p'], ['查无此人', 'p'], ['倒着走的钟', 'p']]
 };
 const MOB = [['看门铁犬', 'm'], ['报废安保机', 'm'], ['无主义肢', 'm'], ['超载搬运工', 'm'], ['缺油的保姆机', 'm'], ['双头流浪狗', 'b'], ['霓虹飞蛾群', 'b'], ['下水道巨鳗', 'b'], ['会咬人的苔藓', 'b'], ['吃芯片的乌鸦', 'b'], ['街头打手', 'g'], ['义体猎人', 'g'], ['黑市刀客', 'g'], ['欠债的拳手', 'g'], ['蒙面快递员', 'g'], ['走火的枪贩', 'g'], ['弹窗广告', 'p'], ['被删的客服', 'p'], ['循环播放的歌手', 'p'], ['自称你朋友的语音', 'p']];
 // 特性：[名, 力, 防, 速敏, 生命, 暴击, 每回合回血]
@@ -29,7 +31,7 @@ const fThr = (S, f) => Math.min(S.dc[f] || 0, S.thr[f] ?? 0), fLv = (S, f) => { 
 const findNeed = f => 1 + CITY[fk(f)].g * 3 + fz(f) + (CITY[fk(f)].g ? 1 : 0);
 // 造一个敌人；boss 更硬
 function mkFoe(n, kd, l, af, boss) { const A = af == null ? ['', 1, 1, 1, 1, 0, 0] : AFF[af], v = 4 * Math.pow(1.28, Math.min(20, l)) * Math.pow(1.2, Math.max(0, l - 20)) * (boss ? 1.25 : 1); return { n, kd, l, af: af ?? null, boss: boss ? 1 : 0, st: [v * A[1], v * A[2], v * A[3], v * A[3]].map(x => Math.max(3, Math.round(x))), mx: Math.round((52 + l * 6) * A[4] * (boss ? 1.7 : 1)), wp: 1.1 + l * .045, ar: 1 + l * .02 }; }
-function mobOf(f, l, h, elite) { const L = [...LOCAL[fk(f)], ...LOCAL[fk(f)], ...MOB], [n, kd] = L[h(1) * L.length | 0]; return mkFoe(n, kd, l, elite ? h(3) * AFF.length | 0 : null); }
+function mobOf(f, l, h, elite) { const L = fk(f) == 'void' ? LOCAL.void : [...LOCAL[fk(f)], ...LOCAL[fk(f)], ...MOB], [n, kd] = L[h(1) * L.length | 0]; return mkFoe(n, kd, l, elite ? h(3) * AFF.length | 0 : null); }
 // 附近的敌人：半小时换一批，打掉的会消失
 const scanS = (S, f, now) => { const s = Math.floor(now / (30 * MIN)); if (!S.scn || S.scn.s != s || S.scn.f != f) S.scn = { s, f, q: 0, k: [] }; return S.scn; };
 function foesAt(S, f, now) { const c = scanS(S, f, now), [a, b] = fLv(S, f), o = FIELDK.indexOf(f) * 997 + c.s % 1e5 * 31 + c.q * 7919; return Array.from({ length: 14 }, (_, i) => { const h = n => hash(o + i * 113 + n * 7 + 1); return { ...mobOf(f, a + Math.min(b - a, i * (b - a + 1) / 14 | 0), h, h(5) < .36), i }; }).filter(x => !c.k.includes(x.i)); }
@@ -37,7 +39,7 @@ function foesAt(S, f, now) { const c = scanS(S, f, now), [a, b] = fLv(S, f), o =
 // 掉落表：[物品, 最少, 最多, 几率%]。mode：0 打一场，1 搜刮一次，2 机器人跑一趟
 const bpOf = f => { const i = FIELDK.indexOf(f); return [BPK[(i * 6 + 3) % BPK.length], BPK[(i * 6 + 167) % BPK.length]]; };
 function lootT(S, f, mode = 0, kd) { const g = CITY[fk(f)].g, c = CITY[fk(f)].a[fz(f)][1], i = FIELDK.indexOf(f), b = n => (i * 5 + n * 3) % 12, m = [1, 1.6, 2][mode] * (1 + fThr(S, f) * .12), bp = bpOf(f), q = (id, a, z, p) => [id, a, z, Math.min(95, +(p * m).toFixed(1))];
-  return [q(matId(c, b(0), g), 1, 3, 42), q(matId(c, b(1), g), 1, 2, 26), q(matId(c, b(2), Math.min(5, g + 1)), 1, 1, 6), q(matId(kd ? KD[kd][2] : ['gear', 'bio', 'cloth', 'memo'][fz(f)], b(3), g), 1, 2, 22), q('scrap', 1, 2, 20), q(`i${g}_${kd == 'b' ? 0 : i % 4}`, 1, 2, kd == 'b' ? 45 : 16), q(`i${g}_${(i + 1 + (i >> 2)) % 4}`, 1, 2, 14), q('chip', 1, 1, 7), q('med', 1, 1, 6), mode == 2 ? ['ai', 1, 1, 2] : q('ai', 1, 1, 3), q('bp_' + bp[0], 1, 1, 2.4), q('bp_' + bp[1], 1, 1, 2.4), q('bx_' + g, 1, 1, 2), q('bx_' + Math.min(5, g + 1), 1, 1, .5)]; }
+  return [q(matId(c, b(0), g), 1, 3, 42), q(matId(c, b(1), g), 1, 2, 26), q(matId(c, b(2), Math.min(5, g + 1)), 1, 1, 6), q(matId(kd ? KD[kd][2] : ['gear', 'bio', 'cloth', 'memo'][fz(f)], b(3), g), 1, 2, 22), q('scrap', 1, 2, 20), q(`i${g}_${kd == 'b' ? 0 : i % 4}`, 1, 2, kd == 'b' ? 45 : 16), q(`i${g}_${(i + 1 + (i >> 2)) % 4}`, 1, 2, 14), q('chip', 1, 1, 7), q('med', 1, 1, 6), mode == 2 ? ['ai', 1, 1, 2] : q('ai', 1, 1, 3), q('bp_' + bp[0], 1, 1, 2.4), q('bp_' + bp[1], 1, 1, 2.4), q('bx_' + g, 1, 1, 2), q('bx_' + Math.min(5, g + 1), 1, 1, .5), ...(fk(f) == 'void' ? [q('vs', 1, 1, 14)] : [])]; }
 function rollLoot(S, T, got = {}, x = 1, pm = 1) { for (const [id, a, b, p] of T) if (Math.random() * 100 < p * pm) { const n = (a + (Math.random() * (b - a + 1) | 0)) * x; got[id] = (got[id] || 0) + n; } return got; }
 const giveAll = (S, got) => { for (const k in got) give(S, k, got[k]); };
 
@@ -51,7 +53,7 @@ const foeXp = B => Math.round((3 + B.l * 1.3) * (B.af != null ? 1.5 : 1) * (B.bo
 function wildEnd(S, out, now) {   // 野外与地下城的结算；袭击街头对手走 attack
   const B = out.B, D = S.dg, R = { end: out.end, B, L: out.L, got: {} };
   if (out.end == 'win') { R.rk = out.rk; R.xp = Math.round(foeXp(B) * (D ? 1.4 : 1) * ({ S: 1.1, A: 1.05 }[out.rk] || 1)); R.cash = foeCash(B); S.cash += R.cash; rollLoot(S, lootT(S, B.f, 0, B.kd), R.got, 1, (B.af != null ? 1.8 : 1) * (D ? 1.5 : 1) * (B.risk ? 2 : 1)); giveAll(S, R.got); if (B.af != null && Math.random() < .08 || B.boss && Math.random() < .35) R.got[dropGear(S, CITY[fk(B.f)].g, B.boss ? 1 : .3)] = 1; cnt(S, 'field'); if (B.i != null && S.scn?.f == B.f) S.scn.k.push(B.i);
-    if (D) { D.i++; D.n = (D.n || 0) + 1; if (D.i >= DGN) { const g = CITY[fk(B.f)].g, bp = 'bp_' + pick(bpOf(B.f)), bx = 'bx_' + Math.min(5, g + (Math.random() < .5 ? 1 : 0)); R.clear = 1; give(S, bp); give(S, bx); R.got[bp] = (R.got[bp] || 0) + 1; R.got[bx] = (R.got[bx] || 0) + 1; R.xp += Math.round(foeXp(B)); R.thr = (S.dc[B.f] || 0) + 1; S.dc[B.f] = R.thr; cnt(S, 'dg'); if (Math.random() * 100 < uThr(fThr(S, B.f))) { const u = uDrop(S, 0); R.got[u] = 1; } S.dg = null; log(S, `通关地下城“${fName(B.f)}”。`); } } R.up = gainXp(S, R.xp); }
+    if (B.vb != null) vbWin(S, B, R, now); if (D) { D.i++; D.n = (D.n || 0) + 1; if (D.i >= DGN) { const g = CITY[fk(B.f)].g, bp = 'bp_' + pick(bpOf(B.f)), bx = 'bx_' + Math.min(5, g + (Math.random() < .5 ? 1 : 0)); R.clear = 1; give(S, bp); give(S, bx); R.got[bp] = (R.got[bp] || 0) + 1; R.got[bx] = (R.got[bx] || 0) + 1; R.xp += Math.round(foeXp(B)); R.thr = (S.dc[B.f] || 0) + 1; S.dc[B.f] = R.thr; cnt(S, 'dg'); if (Math.random() * 100 < uThr(fThr(S, B.f))) { const u = uDrop(S, 0); R.got[u] = 1; } S.dg = null; log(S, `通关地下城“${fName(B.f)}”。`); } } R.up = gainXp(S, R.xp); }
   else if (out.end == 'lose') { hosp(S, now, 4 + Math.min(20, B.l * .6), `在${fName(B.f)}被${B.n}打倒`); S.dg = null; log(S, `在${fName(B.f)}被${B.n}打倒，送医。`); } else S.dg = null; return R;
 }
 // 地下城：六场，中途不恢复生命。每场选一条路

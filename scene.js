@@ -14,7 +14,8 @@ const MOOD = {
   bell: { top: '#140a12', fog: '#b0603a', key: '#ffd890', acc: ['#ffb03a', '#ff4a3a', '#ffe9a8', '#ff8a5a'], g: 'wet', side: 'temple', far: 'pagoda', wx: 'embers', sg: '钟 寺 香 静'.split(' ') },
   salt: { top: '#0a1220', fog: '#9ab0c0', key: '#ffffff', acc: ['#ff7a3a', '#ff5a8a', '#6ad0ff', '#ffe04a'], g: 'salt', side: 'planes', far: 'sun', wx: 'dust', sg: '免税 延误 出发 取消'.split(' ') },
   alga: { top: '#030f0c', fog: '#2f8f5a', key: '#c8ffb0', acc: ['#ff8ad0', '#b6ff4a', '#5dffe0', '#ffd23f'], g: 'water', side: 'roots', far: 'dome', wx: 'spore', sg: '菌 根 酵 果'.split(' ') },
-  orbit: { top: '#010208', fog: '#2a4f9a', key: '#dfeaff', acc: ['#ff7a3a', '#5ab0ff', '#ff4a6a', '#ffffff'], g: 'metal', side: 'station', far: 'planet', wx: 'stars', sg: '气闸 禁 帆 00'.split(' ') }
+  orbit: { top: '#010208', fog: '#2a4f9a', key: '#dfeaff', acc: ['#ff7a3a', '#5ab0ff', '#ff4a6a', '#ffffff'], g: 'metal', side: 'station', far: 'planet', wx: 'stars', sg: '气闸 禁 帆 00'.split(' ') },
+  void: { top: '#07080a', fog: '#4a5560', key: '#e8eef0', acc: ['#cfd8dc', '#8fa3ad', '#ffd23f', '#ffffff'], g: 'wet', side: 'city', far: 'none', wx: 'mist', sg: '□ ■ □□ …'.split(' ') }
 };
 // 同一座城市里，各街区换一种地貌和雾色
 const ALT = {
@@ -23,7 +24,7 @@ const ALT = {
   sand: [0, { side: 'cliff', g: 'sand', far: 'crane', fog: '#a04a30' }, { side: 'glass', g: 'sand', fog: '#d08a3a' }, { side: 'bunk', far: 'mount', fog: '#8a4a5a' }], rust: [0, { far: 'mount', fog: '#6a5a50' }, { side: 'station', far: 'none', g: 'wet', fog: '#4a7088' }, { g: 'water', fog: '#5a8a3a', key: '#d8ff9a' }],
   glass: [0, { far: 'dome', fog: '#6a8fd0' }, { side: 'ships', g: 'water', far: 'towers' }, { side: 'station', far: 'none', fog: '#8a7ac0' }], pole: [{ side: 'station', far: 'none', g: 'metal' }, { side: 'cliff', g: 'snow', far: 'gorge' }, { side: 'glass', far: 'mount', fog: '#6a9aa8' }, 0],
   hang: [0, { side: 'roots', g: 'void', fog: '#7a5a8a' }, { side: 'station', far: 'none', g: 'metal', fog: '#8a6a50' }, { fog: '#5a8a90' }], bell: [{ side: 'junk', far: 'crane' }, 0, { side: 'mud', far: 'pagoda', fog: '#8a5a7a' }, { side: 'trees', far: 'mount', g: 'earth', fog: '#8a7a70' }],
-  salt: [0, { side: 'glass', g: 'wet', far: 'none', fog: '#a07a90' }, { side: 'bunk', far: 'towers', fog: '#7a98b8' }, { side: 'station', g: 'metal', far: 'none', fog: '#a08a5a' }], alga: [0, { side: 'trees', g: 'earth', fog: '#6a9a4a' }, { side: 'glass', g: 'water', fog: '#3a8a7a' }, { fog: '#6a5a9a' }], orbit: [0, { side: 'planes', g: 'metal', far: 'planet' }, { side: 'junk', far: 'planet', g: 'metal', fog: '#5a4a8a' }, { fog: '#2a7a9a', far: 'towers' }]
+  salt: [0, { side: 'glass', g: 'wet', far: 'none', fog: '#a07a90' }, { side: 'bunk', far: 'towers', fog: '#7a98b8' }, { side: 'station', g: 'metal', far: 'none', fog: '#a08a5a' }], alga: [0, { side: 'trees', g: 'earth', fog: '#6a9a4a' }, { side: 'glass', g: 'water', fog: '#3a8a7a' }, { fog: '#6a5a9a' }], orbit: [0, { side: 'planes', g: 'metal', far: 'planet' }, { side: 'junk', far: 'planet', g: 'metal', fog: '#5a4a8a' }, { fog: '#2a7a9a', far: 'towers' }], void: [{ side: 'station', fog: '#3f4a55' }, { side: 'mud', fog: '#6a6470' }, { side: 'cliff', far: 'mount', fog: '#23282e' }, { side: 'city', far: 'towers', fog: '#7a6a3a', key: '#ffe9a8' }]
 };
 const SC = {}, SF = '"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif';
 function scene(k, z = 0, W = 840, H = 560) {
