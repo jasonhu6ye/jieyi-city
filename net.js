@@ -29,6 +29,7 @@ const Net = {
       if (x.k == 'buy') { const q = S.list.findIndex(l => l.i == x.v); if (q >= 0) { const l = S.list.splice(q, 1)[0]; S.cash += l.p; if (S.shop) { S.shop.sold++; S.shop.rev += l.p; } m = `${p.n} 买走了你寄售的${ITEMS[l.it].n}×${l.n}，收入 ${fmt(l.p)}。`; } }
       if (x.k == 'gift' && x.it) { const n = Math.min(10, x.n); give(S, x.it, n); m = `${p.n} 送给你${ITEMS[x.it].n}×${n}。`; }
       if (x.k == 'heal' && S.hosp > now) { S.hosp = now; S.life = Math.max(S.life, maxL(S) / 2); m = `${p.n} 救治了你，你可以出院了。`; }
+      if (x.k == 'pay' && x.v >= 100) { const v = Math.floor(x.v); S.bank += v; bankLog(S, `${p.n}转来`, v, now); m = `${p.n} 给你转账 ${fmt(v)}，已进银行。`; }
       if (x.k == 'mail' && x.tx) { addMail(S, p.n, '玩家来信', x.tx, null, now, p.key); m = `${p.n} 给你写了一封信。`; }
       if (x.k == 'claim') { const q = S.bo.findIndex(b => b.i == x.v); if (q >= 0) { const b = S.bo.splice(q, 1)[0]; m = `${p.n} 完成了你的悬赏，打倒了${b.nm}。`; } }
       if (m) { log(S, m, now); out.push(m); }
