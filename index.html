@@ -1,15 +1,14 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <title>借忆之城</title>
-<meta name="claude:search" content="借忆之城是一款中文赛博朋克文字网游，在浏览器里打开就能玩。玩家靠精力和胆量在像素霓虹都市里犯罪、训练、上班、上课、出行倒货、炒股、赌博、改造义体，在像素地图上探索十二座城市，结识三百多位居民，收集上千种材料并制造装备，还能袭击、劫狱、交易、结婚、组帮派和合力劫案。Text-based multiplayer cyberpunk crime RPG similar to Torn City.">
+<meta name="claude:search" content="借忆之城是一款中文赛博朋克文字网游，在浏览器里打开就能玩。玩家靠精力和胆量在霓虹都市里犯罪、训练、上班、上课、出行倒货、炒股、赌博、改造义体，探索十二座城市，结识三百多位居民，收集上千种材料，制造分六档品质的装备，还能开公司、赛车、狩猎、抢地盘，和其他玩家袭击、劫狱、交易、结婚、组帮派和合力劫案。Text-based multiplayer cyberpunk crime RPG similar to Torn City.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Noto+Sans+SC:wght@500;700&family=ZCOOL+QingKe+HuangYou&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Noto+Sans+SC:wght@500;700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css"></head><body>
 <div id="app">
- <header><button id="me" data-do="go:home" aria-label="个人资料"><canvas id="face" width="64" height="64"></canvas></button>
-  <div id="who"><b id="nm">借忆之城</b><span id="lv"></span></div><b id="cash"></b><claude-share><button id="share">邀请</button></claude-share></header>
- <div id="bars"></div><div id="lock" hidden></div>
+ <header><div id="lv" aria-label="等级"></div><div id="xp"></div><claude-share><button id="share">邀请</button></claude-share><button id="gearb" data-do="go:news" aria-label="动态与存档"></button></header>
+ <div id="bars"></div><div id="lock" hidden></div><div id="tabs" hidden></div>
  <main id="pane"></main><nav id="nav"></nav></div>
 <div id="toast" aria-live="polite"></div><div id="dlg" hidden></div><div id="modal" hidden></div>
-<script src="catalog.js"></script><script src="people.js"></script><script src="core.js"></script><script src="story.js"></script><script src="art.js"></script><script src="map.js"></script><script src="net.js"></script><script src="game.js"></script>
+<script src="catalog.js"></script><script src="people.js"></script><script src="core.js"></script><script src="story.js"></script><script src="scene.js"></script><script src="icons.js"></script><script src="net.js"></script><script src="pages.js"></script><script src="game.js"></script>
 </body></html>

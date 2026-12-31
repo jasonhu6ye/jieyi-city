@@ -6,14 +6,14 @@ const num = (v, max = 1e15) => { v = Number(v); return Number.isFinite(v) ? Math
 const str = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, n);
 const arr = (a, n) => Array.isArray(a) ? a.slice(0, n).filter(x => x && typeof x == 'object') : [];
 const clean = d => d && typeof d == 'object' ? {
-  n: str(d.n, 12) || '无名氏', j: ORIGIN[d.j] ? d.j : 'blade', c: num(d.c, 5) | 0, l: Math.max(1, num(d.l, 999) | 0), st: [0, 1, 2, 3].map(i => Math.max(1, num(d.st?.[i], 1e9))), wp: GEARS[d.wp]?.wp ? d.wp : null, ar: Math.max(1, num(d.ar, 3.5)),
-  c$: num(d.c$), w: num(d.w), h: num(d.h), jl: num(d.jl), tr: d.tr ? 1 : 0, f: str(d.f, 10).trim(), r: num(d.r, 1e9), sp: str(d.sp, 80), b: arr2(d.b), t: num(d.t),
+  n: str(d.n, 12) || '无名氏', j: ORIGIN[d.j] ? d.j : 'blade', c: num(d.c, 5) | 0, l: Math.max(1, num(d.l, 999) | 0), st: [0, 1, 2, 3].map(i => Math.max(1, num(d.st?.[i], 1e9))), wp: GEARS[d.wp]?.wp ? d.wp : null, ar: Math.max(1, num(d.ar, 6)),
+  c$: num(d.c$), w: num(d.w), h: num(d.h), jl: num(d.jl), tr: d.tr ? 1 : 0, f: str(d.f, 10).trim(), r: num(d.r, 1e9), sp: str(d.sp, 80), b: arr2(d.b), tw: [num(d.tw?.[0]) | 0, (Array.isArray(d.tw?.[1]) ? d.tw[1] : []).slice(0, 10).filter(Array.isArray).map(q => [num(q[0], 47) | 0, num(q[1], 5000)])], bo: arr(d.bo, 5).map(x => ({ i: num(x.i), to: str(x.to, 80), nm: str(x.nm, 12), v: num(x.v, 1e9) })), t: num(d.t),
   a: arr(d.a, 12).map(x => ({ i: num(x.i), k: str(x.k, 6), to: str(x.to, 80), v: num(x.v, 1e7), it: (typeof x.it == 'string' && Object.hasOwn(ITEMS, x.it)) ? x.it : null, n: num(x.n, 99) | 0, w: str(x.w, 5) })), li: arr(d.li, 6).filter(x => (typeof x.it == 'string' && Object.hasOwn(ITEMS, x.it))).map(x => ({ i: num(x.i), it: x.it, n: Math.max(1, num(x.n, 99) | 0), p: Math.max(1, num(x.p, 1e12)) }))
 } : null;
 const arr2 = b => Array.isArray(b) ? [num(b[0]), num(b[1], RAID_HP)] : [0, 0];
 const Net = {
   room: null, db: null, id: null, on: false, write: false, ready: false, busy: false, peers: [], board: [], chat: [], msgs: [], seen: new Set, dmg: {}, cb: () => { }, start: Date.now(),
-  card(S) { const o = { n: S.name, j: S.job, c: S.col, l: S.lvl, st: eff(S), wp: S.eq.wp || null, ar: +arOf(S).toFixed(2), c$: Math.round(S.cash), w: Math.round(S.cash + S.bank + HOUSES[S.house][2]), h: S.hosp, jl: S.jail, tr: S.trip ? 1 : 0, f: S.fac, r: Math.round(S.resp), sp: S.sp, b: [S.raid.e, S.raid.p], a: S.acts, li: S.list, t: Date.now() }; return o; },
+  card(S) { const o = { n: S.name, j: S.job, c: S.col, l: S.lvl, st: eff(S), wp: S.eq.wp || null, ar: +arOf(S).toFixed(2), c$: Math.round(S.cash), w: Math.round(S.cash + S.bank + HOUSES[S.house][2]), h: S.hosp, jl: S.jail, tr: S.trip ? 1 : 0, f: S.fac, r: Math.round(S.resp), sp: S.sp, tw: [S.tw.e, Object.entries(S.tw.z).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => [+k, v])], bo: S.bo, b: [S.raid.e, S.raid.p], a: S.acts, li: S.list, t: Date.now() }; return o; },
   all() { const m = {}; for (const p of [...this.board, ...this.peers]) if (p.key != this.id) m[p.key] = p; return Object.values(m); },
   find(k) { return this.all().find(p => p.key == k); }, online(k) { return this.peers.some(p => p.key == k); },
   note(key, b) { if (b[0] != epoch()) return; if (this.dmgE != b[0]) { this.dmgE = b[0]; this.dmg = {}; } this.dmg[key] = Math.max(this.dmg[key] || 0, b[1]); },
@@ -26,7 +26,9 @@ const Net = {
       if (x.k == 'hit') { if (S.lvl < 3 || S.hosp > now || S.trip) continue; const c = x.w == 'mug' ? Math.round(Math.min(x.v, S.cash * .05)) : 0; S.cash -= c; hosp(S, now, x.w == 'hosp' ? 25 : 10, `被${p.n}袭击`); m = `${p.n} 袭击了你${c ? `，抢走 ${fmt(c)} 信用点` : ''}，你被送进医院。`; }
       if (x.k == 'bust' && S.jail > now) { S.jail = 0; m = `${p.n} 把你从拘留所捞了出来。`; }
       if (x.k == 'buy') { const q = S.list.findIndex(l => l.i == x.v); if (q >= 0) { const l = S.list.splice(q, 1)[0]; S.cash += l.p; m = `${p.n} 买走了你寄售的${ITEMS[l.it].n}×${l.n}，收入 ${fmt(l.p)}。`; } }
-      if (x.k == 'gift' && x.it) { const n = Math.min(10, x.n); give(S, x.it, n); m = `${p.n} 送给你${(typeof x.it == 'string' && Object.hasOwn(ITEMS, x.it)).n}×${n}。`; }
+      if (x.k == 'gift' && x.it) { const n = Math.min(10, x.n); give(S, x.it, n); m = `${p.n} 送给你${ITEMS[x.it].n}×${n}。`; }
+      if (x.k == 'heal' && S.hosp > now) { S.hosp = now; S.life = Math.max(S.life, maxL(S) / 2); m = `${p.n} 救治了你，你可以出院了。`; }
+      if (x.k == 'claim') { const q = S.bo.findIndex(b => b.i == x.v); if (q >= 0) { const b = S.bo.splice(q, 1)[0]; m = `${p.n} 完成了你的悬赏，打倒了${b.nm}。`; } }
       if (m) { log(S, m, now); out.push(m); }
     } return out;
   },
@@ -56,3 +58,4 @@ const Net = {
     try { await this.db.doc(`players/${this.id}`).set(this.card(S)); await this.db.doc(`data/users/${this.id}/save`).set({ s: JSON.stringify(S) }); this.saved = 1; } catch (e) { if (e?.code == 'not_permitted' || e?.code == 'permission_denied') this.write = false; } this.busy = false; if (this.again) { this.again = 0; this.save(S); }
   }
 };
+turfOf = (z, w) => { const F = {}; for (const p of Net.all()) if (p.f && p.tw[0] == w) for (const [k, v] of p.tw[1]) if (k == z) F[p.f] = (F[p.f] || 0) + v; return F; };

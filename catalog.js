@@ -1,6 +1,6 @@
 // 借忆之城：物品、材料、城市总表。改名或加内容都在这里；编号按顺序生成，只能往末尾加，不能插队
-const GRADE = ['残损', '民用', '精炼', '军规', '原型', '遗物'];
-const GCOL = ['#a9a4b0', '#7be07a', '#5cc8ff', '#c79bff', '#ffa14a', '#ff6d7f'];
+const GRADE = ['劣质', '普通', '高级', '稀有', '史诗', '传说'];
+const GCOL = ['#84908c', '#eef4f1', '#5fe08a', '#4db8ff', '#ee33c6', '#e6dc1e'];
 const GP = [25, 90, 380, 1700, 8000, 38000];
 const CAT = {   // 14 类 × 12 种 × 6 品级 = 1008 种材料
   metal: ['金属', '钛骨片 钢缆头 铜触点 铆钉盒 轴承环 船壳铁 弹簧钢 铝蜂窝 锻打刃胚 液态锡 镍网 记忆合金'], wire: ['线路', '排线束 光纤头 电路板 跳线夹 屏蔽线 继电器 保险丝 柔性基板 接地环 旧网线 焊点阵 信号桥'],
@@ -20,9 +20,18 @@ const AK = [['头盔', 'optic', 'poly', 'head'], ['外套', 'cloth', 'poly', 'bo
 const SLOTS = { wp: '武器', head: '头部', body: '身体', hand: '手部', leg: '腿部', foot: '脚部', cloak: '披风' };
 const WPM = [1.22, 1.5, 1.85, 2.25, 2.75, 3.3], ARM = [.04, .08, .135, .2, .28, .38], GPR = [900, 7000, 48000, 280000, 1600000, 9000000], GLV = [1, 5, 10, 16, 22, 28];
 const GEARS = {};
-[...WK, ...AK].forEach((k, ki) => MAKER.forEach((m, mi) => m[2].split(' ').forEach((s, t) => { const w = ki < 12; GEARS[`g${ki}_${mi}_${t}`] = { n: `“${s}”${k[0]}`, slot: w ? 'wp' : k[3], g: t, mk: mi, ki, ...(w ? { wp: +(WPM[t] * (.95 + (ki * 7 + mi * 3) % 11 / 100)).toFixed(2) } : { ar: ARM[t] }), v: Math.round(GPR[t] * (w ? 1 : .35)), d: `${m[0]}，${w ? `伤害 ×${(WPM[t] * (.95 + (ki * 7 + mi * 3) % 11 / 100)).toFixed(2)}` : `护甲 +${Math.round(ARM[t] * 100)}%`}，${m[1]} +${mi == 5 ? (t + 1) / 2 : t + 1}%，需 ${GLV[t]} 级` }; })));
+// 装备：648 个型号 × 6 档品质 = 3888 件。t 是型号等级，g 是品质；不带后缀的编号就是普通品质，旧存档可以直接用
+// 词条：[名, 加成类别, 每级型号的数值, 单位]。品质越高词条越多，同一件装备的词条固定
+const AFX = [['饮血', 'leech', 1, '吸血'], ['裂骨', 'crit', 1.2, '暴击率'], ['重锤', 'cdmg', 5, '暴击伤害'], ['不屈', 'life', 1.5, '生命上限'], ['战意', 'stat', .6, '战斗属性'], ['无声', 'crime', .4, '犯罪成功率'], ['巧舌', 'sell', .6, '卖出价格'], ['苦修', 'gym', .8, '训练效果'], ['自愈', 'hosp', 1.5, '住院减免'], ['脱壳', 'jail', 2, '拘留减免'], ['疾驰', 'race', 1, '赛车表现'], ['猎犬', 'hunt', 1, '狩猎成功率'], ['镇定', 'load', 2, '依赖减免'], ['口袋', 'bag', .5, '出行货位']];
+const QM = [.8, 1, 1.12, 1.28, 1.5, 1.8], QV = [.5, 1, 1.6, 2.6, 4.5, 9], QN = [0, 0, 1, 2, 3, 4];
+[...WK, ...AK].forEach((k, ki) => MAKER.forEach((m, mi) => m[2].split(' ').forEach((s, t) => GRADE.forEach((gn, q) => {
+  const w = ki < 12, id = `g${ki}_${mi}_${t}`, W = +(1 + (WPM[t] * (.95 + (ki * 7 + mi * 3) % 11 / 100) - 1) * QM[q]).toFixed(2), a = +(ARM[t] * QM[q]).toFixed(3), mv = +((mi == 5 ? (t + 1) / 2 : t + 1) * QM[q]).toFixed(1), ax = [];
+  for (let i = 0; i < QN[q]; i++) { let z = (ki * 5 + mi * 11 + t * 3 + q * 7 + i * (3 + mi % 3 * 2)) % AFX.length; while (ax.some(x => x[0] == z) || w && z == 13) z = (z + 1) % AFX.length; ax.push([z, +(AFX[z][2] * (1 + t * .5) * QM[q] / QM[2]).toFixed(1)]); }
+  GEARS[q == 1 ? id : `${id}_${q}`] = { n: `${gn}${ax.length ? ' ' + AFX[ax[0][0]][0] : ''} “${s}”${k[0]}`, sn: `“${s}”${k[0]}`, base: id, slot: w ? 'wp' : k[3], g: q, t, lv: GLV[t], mk: mi, mv, ki, ax, ...(w ? { wp: W } : { ar: a }), v: Math.round(GPR[t] * (w ? 1 : .35) * QV[q]), d: `${w ? `伤害 ×${W}` : `护甲 +${Math.round(a * 100)}%`}，${m[1]} +${mv}%${ax.map(([z, v]) => `，${AFX[z][3]} +${v}${AFX[z][1] == 'bag' ? '' : '%'}`).join('')}` };
+}))));
+const BASE = Object.keys(GEARS).filter(k => GEARS[k].g == 1), gid = (base, q) => q == 1 ? base : `${base}_${q}`;
 // 30 种消耗品 × 4 档 = 120
-const QUAL = [['街边', 1, 1], ['招牌', 1.6, 4], ['限量', 2.4, 14], ['传说', 3.6, 50]], FOOD = { h: ['心情', 40, 120, '阳春面 炸云吞 烤秋刀 辣条卷 冰粉 合成牛肉串 糯米团 咖喱鱼蛋 纸杯蛋糕 泡菜锅'], e: ['精力', 14, 350, '黑咖啡 姜汁汽水 电解茶 高能豆浆 薄荷酒 盐汽水 深焙可可 参须水'], n: ['胆量', 4, 500, '壮胆贴 冷静喷剂 心跳口香糖 无畏烟卷 屏息糖 红灯饮'], l: ['生命', 25, 180, '止血凝胶 缝合贴 骨痂针 再生膏 凝血粉 急救茶'] }, FOODS = {};
+const QUAL = [['街边', 1, 1], ['招牌', 1.6, 4], ['限量', 2.4, 14], ['典藏', 3.6, 50]], FOOD = { h: ['心情', 40, 120, '阳春面 炸云吞 烤秋刀 辣条卷 冰粉 合成牛肉串 糯米团 咖喱鱼蛋 纸杯蛋糕 泡菜锅'], e: ['精力', 14, 350, '黑咖啡 姜汁汽水 电解茶 高能豆浆 薄荷酒 盐汽水 深焙可可 参须水'], n: ['胆量', 4, 500, '壮胆贴 冷静喷剂 心跳口香糖 无畏烟卷 屏息糖 红灯饮'], l: ['生命', 25, 180, '止血凝胶 缝合贴 骨痂针 再生膏 凝血粉 急救茶'] }, FOODS = {};
 Object.entries(FOOD).forEach(([k, f], fi) => f[3].split(' ').forEach((n, i) => QUAL.forEach((q, t) => { const x = Math.round(f[1] * q[1]); FOODS[`f${fi}_${i}_${t}`] = { n: `${q[0]}${n}`, d: `${f[0]} +${x}`, use: k, x, g: t + (t > 0), v: f[2] * q[2] * (1 + i % 3 * .1) | 0 }; })));
 // 12 座城市，每座 4 个街区：[名称, 产出材料类, 一句见闻]
 const CITY = {
@@ -57,4 +66,4 @@ const FOLK = {
 const BOSS = { hill: ['雾中茶霸', 'qin', 6], reef: ['沉船帮老大', 'tie', 8], sand: ['鼓镇拳王', 'door', 11], rust: ['废铁女王', 'hong', 13], glass: ['无影收藏家', 'debt', 15], pole: ['零下监管员', 'shen', 19], hang: ['峡谷飞贼', 'mian', 21], bell: ['敲钟人', 'ge', 23], salt: ['末班机长', 'debt', 26], alga: ['绿藻之母', 'bai', 29], orbit: ['初代天听', 'sky', 36] };
 const CURIO = '旧邮票 冰箱贴 车票存根 瓷杯 明信片 钥匙扣 地方报纸 儿歌唱片 手绘地图 纽扣盒 招牌灯字 门牌 雨伞 游戏币 老菜单 玻璃珠 布偶 合影 徽章 时刻表'.split(' '), CURIOS = {};   // 12 × 20 = 240
 Object.entries(CITY).forEach(([k, c], ci) => { CURIO.forEach((n, i) => CURIOS[`c${ci}_${i}`] = { n: `${c.n}${n}`, d: '收藏品，集齐可提升属性', cur: k, i, g: c.g, v: 120 * (c.g + 1) ** 2 | 0 }); });
-if (typeof module != 'undefined') Object.assign(global, { GRADE, GCOL, CAT, CK, MATS, MAKER, WK, AK, SLOTS, GEARS, FOODS, FOOD, CITY, FOLK, BOSS, CURIOS, CURIO, GPR, GLV });
+if (typeof module != 'undefined') Object.assign(global, { GP, AFX, BASE, gid, GRADE, GCOL, CAT, CK, MATS, MAKER, WK, AK, SLOTS, GEARS, FOODS, FOOD, CITY, FOLK, BOSS, CURIOS, CURIO, GPR, GLV });
