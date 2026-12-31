@@ -1,5 +1,5 @@
 // 借忆之城：文字网游规则（不涉及画面，可单独测试）。时间一律用毫秒时间戳
-if (typeof module != 'undefined') require('./catalog.js');
+if (typeof module != 'undefined') require('./catalog.js'), require('./people.js');
 const MIN = 60e3, HR = 3600e3;
 const COATS = ['#e6c229', '#e2553f', '#49b8c6', '#e8eeea', '#d8688f', '#5d9a5a'];
 const ST = { str: '力量', def: '防御', spd: '速度', dex: '敏捷' };
@@ -50,15 +50,15 @@ const PERK = { free: { name: '归还', d: '训练效果 +20%' }, guard: { name: 
 function fmt(n) { if (n < 0) return '-' + fmt(-n); if (n < 1e5) return Math.floor(n).toLocaleString('en-US'); const u = ['', '万', '亿', '兆', '京']; let i = 0; while (n >= 1e4 && i < 4) { n /= 1e4; i++; } return (n < 100 ? n.toFixed(1) : Math.floor(n)) + u[i]; }
 const dur = ms => { const m = Math.ceil(Math.max(0, ms) / MIN); return m < 60 ? `${m} 分钟` : `${Math.floor(m / 60)} 小时${m % 60 ? ` ${m % 60} 分` : ''}`; };
 function newState(name, job, col, now = Date.now()) {
-  const s = { v: 3, name, job, col, born: now, lvl: 1, xp: 0, cash: 300, bank: 0, st: { str: 10, def: 10, spd: 10, dex: 10 }, e: 100, n: 15, h: 100, life: 100, t: now, inv: { drink: 1, med: 2 }, eq: {}, dex: [], mus: {}, fam: {}, req: {}, at: null, cd: {}, cx: 0, cs: {}, ge: 0, gym: 0, house: 0, imp: {}, hosp: 0, hospWhy: '', jail: 0, trip: null, job2: null, jt: 0, jh: {}, edu: [], course: null, stock: {}, story: 0, told: -1, perk: null, beat: {}, hitT: {}, fac: '', resp: 0, sp: '', pal: [], acts: [], seen: [], list: [], log: [], q: [], evt: now + 2 * MIN, raid: { e: 0, n: 0, p: 0, got: 0 }, won: 0, lost: 0, crimes: 0, mute: true };
+  const s = { v: 3, name, job, col, born: now, lvl: 1, xp: 0, cash: 300, bank: 0, st: { str: 10, def: 10, spd: 10, dex: 10 }, e: 100, n: 15, h: 100, life: 100, t: now, inv: { drink: 1, med: 2 }, eq: {}, dex: [], mus: {}, fam: {}, req: {}, rel: {}, at: null, cd: {}, cx: 0, cs: {}, ge: 0, gym: 0, house: 0, imp: {}, hosp: 0, hospWhy: '', jail: 0, trip: null, job2: null, jt: 0, jh: {}, edu: [], course: null, stock: {}, story: 0, told: -1, perk: null, beat: {}, hitT: {}, fac: '', resp: 0, sp: '', pal: [], acts: [], seen: [], list: [], log: [], q: [], evt: now + 2 * MIN, raid: { e: 0, n: 0, p: 0, got: 0 }, won: 0, lost: 0, crimes: 0, mute: true };
   for (const k in ORIGIN[job].st) s.st[k] += ORIGIN[job].st[k]; if (job == 'hack') s.inv.chip = 2; return s;
 }
-function migrate(d) { if (d?.v == 3) { const n = newState(d.name, d.job, d.col); const r = { ...n, ...d }; for (const k in r.inv) if (!ITEMS[k]) delete r.inv[k]; for (const k in r.eq) if (!GEARS[r.eq[k]]) delete r.eq[k]; return r; } if (d?.v == 2) { const s = newState(d.name, ORIGIN[d.job] ? d.job : 'blade', d.col); s.cash += 500 + Math.min(100, d.lvl | 0) * 30; s.old = 1; return s; } return null; }
+function migrate(d) { if (d?.v == 3) { const n = newState(d.name, d.job, d.col); const r = { ...n, ...d }; for (const k in r.inv) if (!ITEMS[k]) delete r.inv[k]; for (const k in r.rel) if (!FOLKS[k]) delete r.rel[k]; for (const k in r.eq) if (!GEARS[r.eq[k]]) delete r.eq[k]; return r; } if (d?.v == 2) { const s = newState(d.name, ORIGIN[d.job] ? d.job : 'blade', d.col); s.cash += 500 + Math.min(100, d.lvl | 0) * 30; s.old = 1; return s; } return null; }
 const has = (S, e) => S.edu.includes(e), inv = (S, k) => S.inv[k] || 0, impLv = (S, k) => S.imp[k] || 0;
 function give(S, k, n = 1) { S.inv[k] = inv(S, k) + n; if (S.inv[k] <= 0) delete S.inv[k]; else if (n > 0 && !S.dex.includes(k)) S.dex.push(k); }
 const humanity = S => Math.max(0, 100 - Object.values(S.imp).reduce((a, b) => a + b, 0) * 5);
 const maxE = S => 100 + (has(S, 'e7') ? 25 : 0), maxN = S => Math.min(60, 15 + Math.floor(S.cx / 60)) + (has(S, 'e4') ? 5 : 0), maxL = S => 90 + S.lvl * 10;
-const maxH = S => Math.round((HOMEMAX[S.house] + (S.job2 == 'club' ? 50 : 0) + (S.sp ? 25 : 0)) * (.4 + .6 * humanity(S) / 100));
+const maxH = S => Math.round((HOMEMAX[S.house] + (S.job2 == 'club' ? 50 : 0) + (S.sp ? 25 : 0) + bestN(S)) * (.4 + .6 * humanity(S) / 100));
 const need = l => Math.round(30 * Math.pow(l, 1.75)), total = S => S.st.str + S.st.def + S.st.spd + S.st.dex;
 const REG = { e: 5 * MIN / 5, n: 2 * MIN, h: 2 * MIN, life: 20e3 };   // 每点恢复所需毫秒
 function sync(S, now) {   // 恢复四条状态，结算到期的事
@@ -145,4 +145,18 @@ const foodOf = (k, now) => { const ci = Object.keys(CITY).indexOf(k), day = Math
 const reqVal = (S, [k, v]) => k == 'cash' ? [S.cash, v, '信用点'] : k == 'lvl' ? [S.lvl, v, '等级'] : k == 'tot' ? [total(S), v, '战斗属性总和'] : k == 'cx' ? [S.cx, v, '犯罪经验'] : k == 'beat' ? [S.beat[v] || 0, 1, `击败${NPC.find(n => n.key == v).n}`] : k == 'port' ? [impLv(S, 'port'), v, '安装深潜接口'] : [inv(S, k), v, ITEMS[k].n];
 const canStory = S => STORYQ[S.story] && STORYQ[S.story].req.every(r => { const [a, b] = reqVal(S, r); return a >= b; });
 function doStory(S) { if (!canStory(S)) return false; const m = STORYQ[S.story]; for (const [k, v] of m.req) if (k == 'cash') S.cash -= v; else if (ITEMS[k]) give(S, k, -v); S.cash += m.pay; S.story++; log(S, `主线完成：${m.n}，获得 ${fmt(m.pay)} 信用点。`); return true; }
-if (typeof module != 'undefined') module.exports = { MIN, HR, ITEMS, CRIMES, GYMS, HOUSES, EDU, NPC, IMP, STORYQ, JOBS, TRIP, newState, sync, explore, recipe, canCraft, craft, reforge, refine, equip, stockOf, foodOf, museum, curioN, matSum, eff, arOf, total_, cap, tripMs, crime, crimeChance, train, gymOk, attack, spoil, payday, install, canImp, useItem, doStory, canStory, total, maxE, maxN, fmt, inv, give, price, stop, buyAt };
+// 居民来往：S.rel[编号] = [交情, 上次聊天, 本轮送礼次数, 上次帮忙, 已领到第几档谢礼]，时间以分钟计
+const relOf = (S, id) => S.rel[id] || [0, 0, 0, 0, 0], tie = (S, id) => { const v = relOf(S, id)[0]; let r = 0; while (TIE[r + 1] && v >= TIE[r + 1][1]) r++; return r; };
+const bestN = S => { let n = 0; for (const k in S.rel) if (S.rel[k][0] >= 140) n++; return n; }, CHAT = 240, HELP = 720, mins = now => Math.floor(now / MIN);
+const near = (S, id, now) => stop(S, now, { away: 1 }) || (hereK(S) != FOLKS[id].k ? '对方不在这座城市' : '');
+function chatTo(S, id, now) { const b = near(S, id, now); if (b) return { err: b }; const r = [...relOf(S, id)], m = mins(now); if (m - r[1] < CHAT) return { err: `刚聊过，${dur((r[1] + CHAT - m) * MIN)}后再来` }; r[0] += 3; r[1] = m; r[2] = 0; S.rel[id] = r; gainXp(S, 2 + CITY[FOLKS[id].k].g); return { ok: 1, thank: thanks(S, id) }; }
+const giftFor = (S, id) => { for (let g = 0; g < 6; g++) { const m = matList(S, FOLKS[id].like, g)[0]; if (m) return m; } return null; };
+function giveTo(S, id, now) { const b = near(S, id, now); if (b) return { err: b }; const r = [...relOf(S, id)], m = mins(now), it = giftFor(S, id); if (m - r[1] >= CHAT) return { err: '先打个招呼再送' }; if (r[2] >= 3) return { err: '今天送得够多了' }; if (!it) return { err: '你没有对方喜欢的材料' }; give(S, it, -1); const v = 3 + MATS[it].g * 2; r[0] += v; r[2]++; S.rel[id] = r; return { ok: 1, it, v, thank: thanks(S, id) }; }
+function thanks(S, id) { const r = S.rel[id], p = FOLKS[id], t = tie(S, id); if (t < 3 || r[4] >= t) return null; const got = {}, C = CITY[p.k], ci = Object.keys(CITY).indexOf(p.k), add = (k, n) => { give(S, k, n); got[k] = (got[k] || 0) + n; }; if (r[4] < 3) add(`c${ci}_${hash(ci * 97 + p.d * 31 + p.n.charCodeAt(0)) * 20 | 0}`, 1); if (t >= 4) add(matId(p.like, hash(p.n.charCodeAt(0)) * 12 | 0, Math.min(5, C.g + 1)), 4); r[4] = t; return got; }
+function askHelp(S, id, now) {
+  const b = near(S, id, now); if (b) return { err: b }; if (tie(S, id) < 2) return { err: '还没熟到能开口的程度' }; const r = [...relOf(S, id)], m = mins(now), p = FOLKS[id], g = CITY[p.k].g, x = tie(S, id) - 1; if (m - r[3] < HELP) return { err: `对方刚帮过你，${dur((r[3] + HELP - m) * MIN)}后再开口` }; r[3] = m; S.rel[id] = r; let t = '';
+  if (p.aid == 'm') { S.life = Math.min(maxL(S), S.life + maxL(S) * .3); t = '生命 +30%'; } if (p.aid == 'e') { S.e += 5 + x * 3; t = `精力 +${5 + x * 3}`; } if (p.aid == 'h') { S.h = Math.min(maxH(S) * 1.5 + 60, S.h + 15 + x * 10); t = `心情 +${15 + x * 10}`; }
+  if (p.aid == 'x') { const v = x * (1 + g); S.cx += v; S.n = Math.min(maxN(S) * 1.5, S.n + 2); t = `犯罪经验 +${v}，胆量 +2`; } if (p.aid == 't') { const k = pick(Object.keys(ST)), v = +(x * (1 + g) * .8).toFixed(1); S.st[k] += v; t = `${ST[k]} +${v}`; }
+  if (p.aid == 'g') { const k = randMat(p.like, g); give(S, k, 1 + x); t = `${ITEMS[k].n} ×${1 + x}`; } if (p.aid == 'c') { const v = Math.round(GP[g] * 3 * x); S.cash += v; t = `信用点 +${fmt(v)}`; } return { ok: 1, t };
+}
+if (typeof module != 'undefined') module.exports = { chatTo, giveTo, askHelp, tie, relOf, maxH, hereK, randMat, MIN, HR, ITEMS, CRIMES, GYMS, HOUSES, EDU, NPC, IMP, STORYQ, JOBS, TRIP, newState, sync, explore, recipe, canCraft, craft, reforge, refine, equip, stockOf, foodOf, museum, curioN, matSum, eff, arOf, total_, cap, tripMs, crime, crimeChance, train, gymOk, attack, spoil, payday, install, canImp, useItem, doStory, canStory, total, maxE, maxN, fmt, inv, give, price, stop, buyAt };
