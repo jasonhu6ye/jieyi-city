@@ -1,0 +1,165 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>安装联机服务器</title>
+<style>body{background:#1e1e1e;color:#ddd;font:16px/1.6 system-ui;margin:0;padding:20px}h1{font-size:20px;color:#ffe45c}button,a.b{display:block;width:100%;box-sizing:border-box;padding:14px;margin:12px 0;font:inherit;font-weight:600;text-align:center;border:1px solid #7fe0c0;background:#24332e;color:#aef2da;text-decoration:none}textarea{width:100%;box-sizing:border-box;height:40vh;background:#141414;color:#bbb;border:1px solid #444;font:16px/1.4 monospace}</style></head><body>
+<h1>安装联机服务器</h1><button id="c">1. 复制安装程序</button><a class="b" href="https://supabase.com/dashboard/project/pwojfttvcyzajhvfykke/sql/new" target="_blank" rel="noopener">2. 打开 SQL 编辑器，粘贴后点 Run</a><p id="m" role="status">先点第 1 个按钮。</p>
+<textarea id="t" readonly aria-label="安装程序">
+-- 借忆之城联机服务器（Supabase / Postgres）
+-- 数据放在不对外开放的 jy 结构里，网页只能调用 public 里的 jy_* 函数。
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+create schema if not exists jy;
+revoke all on schema jy from public;
+
+create table if not exists jy.players (
+  id uuid primary key default gen_random_uuid(),
+  name text not null, name_key text not null unique, pw text not null,
+  created timestamptz not null default now(), seen timestamptz not null default now(),
+  card jsonb, rev bigint not null default 0, lvl int not null default 1, flag int not null default 0,
+  save text, save_at timestamptz, card_at timestamptz not null default now()
+);
+create index if not exists players_rev on jy.players(rev);
+create index if not exists players_seen on jy.players(seen);
+create sequence if not exists jy.rev_seq;
+create table if not exists jy.sessions (hash text primary key, pid uuid not null references jy.players on delete cascade, at timestamptz not null default now());
+create index if not exists sessions_pid on jy.sessions(pid);
+create table if not exists jy.chat (id bigint generated always as identity primary key, pid uuid not null references jy.players on delete cascade, name text not null, t text not null, at timestamptz not null default now());
+create table if not exists jy.events (id bigint generated always as identity primary key, src uuid not null references jy.players on delete cascade, dst uuid not null references jy.players on delete cascade, k text not null, body jsonb not null, at timestamptz not null default clock_timestamp());
+create index if not exists events_dst on jy.events(dst, at);
+create index if not exists events_src on jy.events(src, at);
+create table if not exists jy.claims (key text primary key, pid uuid not null references jy.players on delete cascade, at timestamptz not null default now());
+create index if not exists claims_pid on jy.claims(pid);
+create table if not exists jy.tries (key text not null, at timestamptz not null default now());
+create index if not exists tries_key on jy.tries(key, at);
+create index if not exists chat_pid on jy.chat(pid, at);
+alter table jy.players enable row level security; alter table jy.sessions enable row level security; alter table jy.chat enable row level security;
+alter table jy.events enable row level security; alter table jy.claims enable row level security; alter table jy.tries enable row level security;
+revoke all on all tables in schema jy from public;
+
+-- 内部函数 ---------------------------------------------------------------
+create or replace function jy.who(p_token text) returns uuid language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare v uuid; begin
+  select pid into v from jy.sessions where hash = encode(extensions.digest(coalesce(p_token, &#x27;&#x27;), &#x27;sha256&#x27;), &#x27;hex&#x27;);
+  if v is null then raise exception &#x27;auth&#x27; using errcode = &#x27;P0001&#x27;; end if; return v; end $$;
+create or replace function jy.open(p uuid) returns text language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare t text := encode(extensions.gen_random_bytes(32), &#x27;hex&#x27;); begin
+  insert into jy.sessions(hash, pid) values (encode(extensions.digest(t, &#x27;sha256&#x27;), &#x27;hex&#x27;), p);
+  delete from jy.sessions where pid = p and hash not in (select hash from jy.sessions where pid = p order by at desc limit 5); return t; end $$;
+create or replace function jy.hit(p_key text, p_max int, p_win interval) returns boolean language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare n int; begin
+  perform pg_advisory_xact_lock(hashtext(p_key));
+  delete from jy.tries where key = p_key and at &lt; now() - p_win;
+  select count(*) into n from jy.tries where key = p_key; if n &gt;= p_max then return false; end if;
+  insert into jy.tries(key) values (p_key); return true; end $$;
+create or replace function jy.ip() returns text language sql stable set search_path = &#x27;&#x27; as $$
+  select coalesce(nullif(split_part(coalesce(nullif(current_setting(&#x27;request.headers&#x27;, true), &#x27;&#x27;)::json -&gt;&gt; &#x27;x-forwarded-for&#x27;, &#x27;&#x27;), &#x27;,&#x27;, 1), &#x27;&#x27;), &#x27;none&#x27;) $$;
+create or replace function jy.nk(p text) returns text language sql immutable set search_path = &#x27;&#x27; as $$ select lower(btrim(normalize(p, NFKC))) $$;
+
+-- 对外接口 ---------------------------------------------------------------
+create or replace function public.jy_register(p_name text, p_pw text) returns jsonb language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare v uuid; n text := btrim(coalesce(p_name, &#x27;&#x27;)); begin
+  if char_length(n) not between 2 and 12 or n ~ &#x27;[[:cntrl:]&lt;&gt;]&#x27; then return jsonb_build_object(&#x27;err&#x27;, &#x27;name&#x27;); end if;
+  if char_length(coalesce(p_pw, &#x27;&#x27;)) not between 8 and 72 then return jsonb_build_object(&#x27;err&#x27;, &#x27;pw&#x27;); end if;
+  if not jy.hit(&#x27;reg:&#x27; || jy.ip(), 5, &#x27;1 hour&#x27;) or not jy.hit(&#x27;reg:*&#x27;, 200, &#x27;1 hour&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  insert into jy.players(name, name_key, pw) values (n, jy.nk(n), extensions.crypt(p_pw, extensions.gen_salt(&#x27;bf&#x27;, 9))) on conflict (name_key) do nothing returning id into v;
+  if v is null then return jsonb_build_object(&#x27;err&#x27;, &#x27;taken&#x27;); end if;
+  return jsonb_build_object(&#x27;id&#x27;, v, &#x27;token&#x27;, jy.open(v), &#x27;name&#x27;, n); end $$;
+
+create or replace function public.jy_login(p_name text, p_pw text) returns jsonb language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare r jy.players; k text := jy.nk(coalesce(p_name, &#x27;&#x27;)); begin
+  if not jy.hit(&#x27;in:&#x27; || left(k, 40) || &#x27;:&#x27; || jy.ip(), 8, &#x27;10 minutes&#x27;) or not jy.hit(&#x27;in:&#x27; || left(k, 40), 40, &#x27;10 minutes&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  select * into r from jy.players where name_key = k;
+  if r.id is null then perform extensions.crypt(left(coalesce(p_pw, &#x27;&#x27;), 72), extensions.gen_salt(&#x27;bf&#x27;, 9)); return jsonb_build_object(&#x27;err&#x27;, &#x27;bad&#x27;); end if;
+  if r.pw &lt;&gt; extensions.crypt(left(coalesce(p_pw, &#x27;&#x27;), 72), r.pw) then return jsonb_build_object(&#x27;err&#x27;, &#x27;bad&#x27;); end if;
+  return jsonb_build_object(&#x27;id&#x27;, r.id, &#x27;token&#x27;, jy.open(r.id), &#x27;name&#x27;, r.name); end $$;
+
+create or replace function public.jy_logout(p_token text) returns void language sql security definer set search_path = &#x27;&#x27; as $$
+  delete from jy.sessions where hash = encode(extensions.digest(coalesce(p_token, &#x27;&#x27;), &#x27;sha256&#x27;), &#x27;hex&#x27;) $$;
+
+create or replace function public.jy_load(p_token text) returns jsonb language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare v uuid := jy.who(p_token); r jsonb; begin select jsonb_build_object(&#x27;s&#x27;, save, &#x27;at&#x27;, save_at) into r from jy.players where id = v; return r; end $$;
+
+create or replace function public.jy_save(p_token text, p_save text) returns jsonb language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare v uuid := jy.who(p_token); begin
+  if octet_length(coalesce(p_save, &#x27;&#x27;)) not between 50 and 400000 then return jsonb_build_object(&#x27;err&#x27;, &#x27;size&#x27;); end if;
+  if not jy.hit(&#x27;sv:&#x27; || v, 20, &#x27;1 minute&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  perform p_save::jsonb; update jy.players set save = p_save, save_at = now() where id = v; return jsonb_build_object(&#x27;ok&#x27;, 1); end $$;
+
+-- 上报自己的名片，拿回：变化过的名片、在线名单、别人对我做的事、新聊天
+create or replace function public.jy_sync(p_token text, p_card jsonb, p_rev bigint default 0, p_chat bigint default 0, p_ev bigint default 0) returns jsonb language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare v uuid := jy.who(p_token); r jy.players; l int; mx int; out jsonb; begin
+  if not jy.hit(&#x27;sy:&#x27; || v, 60, &#x27;1 minute&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  select * into r from jy.players where id = v for update;
+  if p_card is not null and jsonb_typeof(p_card) = &#x27;object&#x27; and octet_length(p_card::text) &lt; 16000 then
+    l := case when jsonb_typeof(p_card -&gt; &#x27;l&#x27;) = &#x27;number&#x27; then least(999, greatest(1, (p_card -&gt;&gt; &#x27;l&#x27;)::numeric))::int else 1 end;
+    -- 第一次上报接受旧存档的等级；之后按时间限制涨幅，超出的先不收
+    mx := r.lvl + 5 + (extract(epoch from now() - r.card_at) / 3600 * 3)::int;
+    if r.card is not null and l &gt; mx then update jy.players set flag = flag + 1, seen = now() where id = v;
+    else
+      p_card := (p_card - &#x27;a&#x27;) || jsonb_build_object(&#x27;n&#x27;, r.name);
+      if r.card is distinct from p_card and (r.card is null or (r.card - &#x27;t&#x27;) is distinct from (p_card - &#x27;t&#x27;) or r.seen &lt; now() - interval &#x27;1 minute&#x27;) then
+        perform pg_advisory_xact_lock(7131);   -- 版本号按提交顺序递增，别人才不会漏看
+        update jy.players set card = p_card, lvl = l, rev = nextval(&#x27;jy.rev_seq&#x27;), card_at = now(), seen = now() where id = v;
+      else update jy.players set seen = now() where id = v; end if;
+    end if;
+  else update jy.players set seen = now() where id = v; end if;
+  select jsonb_build_object(&#x27;id&#x27;, v,
+    &#x27;rev&#x27;, coalesce((select max(q.rev) from jy.players q), 0),
+    &#x27;cards&#x27;, coalesce((select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, q.id, &#x27;c&#x27;, q.card)) from (select id, card from jy.players where rev &gt; p_rev and id &lt;&gt; v and card is not null order by seen desc limit 300) q), &#x27;[]&#x27;),
+    &#x27;on&#x27;, coalesce((select jsonb_agg(q.id) from (select id from jy.players where seen &gt; now() - interval &#x27;45 seconds&#x27; and id &lt;&gt; v limit 300) q), &#x27;[]&#x27;),
+    &#x27;ev&#x27;, coalesce((select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, e.id, &#x27;src&#x27;, e.src, &#x27;at&#x27;, floor(extract(epoch from e.at) * 1000), &#x27;b&#x27;, e.body) order by e.id) from (select * from jy.events where dst = v and id &gt; p_ev and at &gt; now() - interval &#x27;3 days&#x27; order by id limit 60) e), &#x27;[]&#x27;),
+    &#x27;chat&#x27;, coalesce((select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, c.id, &#x27;src&#x27;, c.pid, &#x27;n&#x27;, c.name, &#x27;t&#x27;, c.t, &#x27;at&#x27;, floor(extract(epoch from c.at) * 1000)) order by c.id) from (select * from jy.chat where id &gt; p_chat order by id desc limit 40) c), &#x27;[]&#x27;)
+  ) into out;
+  if random() &lt; .01 then delete from jy.events where at &lt; now() - interval &#x27;4 days&#x27;; delete from jy.chat where at &lt; now() - interval &#x27;3 days&#x27;; delete from jy.claims where at &lt; now() - interval &#x27;30 days&#x27;; delete from jy.tries where at &lt; now() - interval &#x27;1 day&#x27;; delete from jy.sessions where at &lt; now() - interval &#x27;180 days&#x27;; end if;
+  return out; end $$;
+
+create or replace function public.jy_say(p_token text, p_t text) returns jsonb language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare v uuid := jy.who(p_token); t text := left(btrim(regexp_replace(coalesce(p_t, &#x27;&#x27;), &#x27;[[:cntrl:]]&#x27;, &#x27;&#x27;, &#x27;g&#x27;)), 80); begin
+  if t = &#x27;&#x27; then return jsonb_build_object(&#x27;err&#x27;, &#x27;empty&#x27;); end if; if not jy.hit(&#x27;ch:&#x27; || v, 8, &#x27;30 seconds&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  insert into jy.chat(pid, name, t) select v, name, t from jy.players where id = v; return jsonb_build_object(&#x27;ok&#x27;, 1); end $$;
+
+-- 货架和竞拍：同一件东西只有第一个人能拿到。目标名片里必须真有这件货
+create or replace function public.jy_claim(p_token text, p_key text) returns jsonb language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare v uuid := jy.who(p_token); a text[] := string_to_array(p_key, &#x27;:&#x27;); tgt uuid; c jsonb; w uuid; item text; ends numeric; best uuid; begin
+  if array_length(a, 1) is distinct from 3 or a[1] not in (&#x27;li&#x27;, &#x27;au&#x27;) or a[2] !~ &#x27;^[0-9a-f-]{36}$&#x27; or a[3] !~ &#x27;^[0-9]{10,16}$&#x27; then return jsonb_build_object(&#x27;ok&#x27;, false); end if;
+  if not jy.hit(&#x27;cl:&#x27; || v, 30, &#x27;1 minute&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  tgt := a[2]::uuid; if tgt = v then return jsonb_build_object(&#x27;ok&#x27;, false); end if;
+  select pid into w from jy.claims where key = p_key; if w is not null then return jsonb_build_object(&#x27;ok&#x27;, w = v and a[1] = &#x27;au&#x27;); end if;
+  select card into c from jy.players where id = tgt; item := case a[1] when &#x27;li&#x27; then &#x27;li&#x27; else &#x27;au&#x27; end;
+  if jsonb_typeof(c -&gt; item) is distinct from &#x27;array&#x27; or not exists (select 1 from jsonb_array_elements(c -&gt; item) x where x -&gt;&gt; &#x27;i&#x27; = a[3]) then return jsonb_build_object(&#x27;ok&#x27;, false); end if;
+  if a[1] = &#x27;au&#x27; then
+    select (x -&gt;&gt; &#x27;t&#x27;)::numeric into ends from jsonb_array_elements(c -&gt; &#x27;au&#x27;) x where x -&gt;&gt; &#x27;i&#x27; = a[3] limit 1;
+    if ends &gt; extract(epoch from now()) * 1000 then return jsonb_build_object(&#x27;err&#x27;, &#x27;early&#x27;); end if;
+    select p.id into best from jy.players p, jsonb_array_elements(case when jsonb_typeof(p.card -&gt; &#x27;bd&#x27;) = &#x27;array&#x27; then p.card -&gt; &#x27;bd&#x27; else &#x27;[]&#x27;::jsonb end) b
+      where p.id &lt;&gt; tgt and b -&gt;&gt; 0 = a[2] and b -&gt;&gt; 1 = a[3] and jsonb_typeof(b -&gt; 2) = &#x27;number&#x27; order by (b -&gt;&gt; 2)::numeric desc, p.id limit 1;
+    if best is distinct from v then return jsonb_build_object(&#x27;ok&#x27;, false); end if;
+  end if;
+  insert into jy.claims(key, pid) values (p_key, v) on conflict do nothing; return jsonb_build_object(&#x27;ok&#x27;, found); end $$;
+
+-- 对别人做的事：袭击、劫狱、救治、购买通知、赠送、转账、写信、领悬赏
+create or replace function public.jy_act(p_token text, p_to uuid, p_k text, p_b jsonb) returns jsonb language plpgsql security definer set search_path = &#x27;&#x27; as $$
+declare v uuid := jy.who(p_token); t jy.players; me jy.players; ms numeric := extract(epoch from now()) * 1000; val numeric; b jsonb; begin
+  if p_to = v or p_k not in (&#x27;hit&#x27;, &#x27;bust&#x27;, &#x27;heal&#x27;, &#x27;buy&#x27;, &#x27;gift&#x27;, &#x27;pay&#x27;, &#x27;mail&#x27;, &#x27;claim&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;bad&#x27;); end if;
+  select * into t from jy.players where id = p_to; select * into me from jy.players where id = v;
+  if t.id is null or t.card is null or me.card is null then return jsonb_build_object(&#x27;err&#x27;, &#x27;gone&#x27;); end if;
+  if not jy.hit(&#x27;ac:&#x27; || v, 40, &#x27;10 minutes&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  val := case when jsonb_typeof(p_b -&gt; &#x27;v&#x27;) = &#x27;number&#x27; then greatest(0, least(1e13, (p_b -&gt;&gt; &#x27;v&#x27;)::numeric)) else 0 end;
+  if p_k = &#x27;hit&#x27; then
+    if t.lvl &lt; 3 or coalesce((t.card -&gt;&gt; &#x27;h&#x27;)::numeric, 0) &gt; ms then return jsonb_build_object(&#x27;err&#x27;, &#x27;safe&#x27;); end if;
+    if not jy.hit(&#x27;hit:&#x27; || v || p_to, 1, &#x27;30 minutes&#x27;) or not jy.hit(&#x27;hurt:&#x27; || p_to, 6, &#x27;1 hour&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;safe&#x27;); end if;
+    val := least(val, coalesce((t.card -&gt;&gt; &#x27;c$&#x27;)::numeric, 0) * .05, 2000 * me.lvl);
+  elsif p_k = &#x27;buy&#x27; then
+    if not exists (select 1 from jy.claims where key = &#x27;li:&#x27; || p_to || &#x27;:&#x27; || trunc(val)::text and pid = v) then return jsonb_build_object(&#x27;err&#x27;, &#x27;bad&#x27;); end if;
+  elsif p_k = &#x27;pay&#x27; then
+    if val &lt; 100 or val &gt; 1e7 or not jy.hit(&#x27;pay:&#x27; || v, 10, &#x27;1 hour&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  elsif p_k = &#x27;gift&#x27; then if not jy.hit(&#x27;gift:&#x27; || v, 20, &#x27;1 hour&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  elsif p_k = &#x27;mail&#x27; then if not jy.hit(&#x27;mail:&#x27; || v, 15, &#x27;10 minutes&#x27;) then return jsonb_build_object(&#x27;err&#x27;, &#x27;slow&#x27;); end if;
+  end if;
+  b := jsonb_build_object(&#x27;k&#x27;, p_k, &#x27;v&#x27;, val, &#x27;it&#x27;, left(p_b -&gt;&gt; &#x27;it&#x27;, 24), &#x27;n&#x27;, case when jsonb_typeof(p_b -&gt; &#x27;n&#x27;) = &#x27;number&#x27; then least(10, greatest(0, (p_b -&gt;&gt; &#x27;n&#x27;)::numeric)) else 0 end, &#x27;w&#x27;, left(p_b -&gt;&gt; &#x27;w&#x27;, 5), &#x27;tx&#x27;, left(p_b -&gt;&gt; &#x27;tx&#x27;, 80));
+  insert into jy.events(src, dst, k, body) values (v, p_to, p_k, b); return jsonb_build_object(&#x27;ok&#x27;, 1); end $$;
+
+-- 权限：只有 jy_* 可以被网页调用
+revoke all on all functions in schema jy from public;
+do $$ declare f record; begin
+  for f in select p.oid::regprocedure s from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = &#x27;public&#x27; and p.proname like &#x27;jy\_%&#x27; loop
+    execute format(&#x27;revoke all on function %s from public&#x27;, f.s); execute format(&#x27;grant execute on function %s to anon&#x27;, f.s); end loop; end $$;
+</textarea>
+<script>const t=document.getElementById('t'),m=document.getElementById('m');document.getElementById('c').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){t.focus();t.setSelectionRange(0,t.value.length);ok=document.execCommand('copy')}m.textContent=ok?'已复制，共 '+t.value.length+' 个字。现在点第 2 个按钮。':'没有复制成功。请长按下面的文字，全选后复制。'}</script></body></html>
