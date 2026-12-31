@@ -1,7 +1,7 @@
 // 模拟一个每天上线若干次的玩家：node tests/balance.js 天数 每天次数
 const C=require('../core.js'),{HR,MIN}=C;for(const job of ['shot','blade','hack']){const S=C.newState('x',job,0,0);S.job2='data';let now=0,L=[];const D=+process.argv[2],N=+process.argv[3];
 for(let d=0;d<D&&S.story<6;d++)for(let k=0;k<N;k++){now=d*24*HR+k*(15/N)*HR+1;for(let r=0;r<8;r++){C.sync(S,now);C.payday(S,now);if(S.hosp>now||S.jail>now){now+=5*MIN;continue}
- let b=0;C.CRIMES.forEach((c,i)=>{if(S.cx>=c.need&&C.crimeChance(S,i)>=45)b=i});while(S.n>=C.CRIMES[b].c&&!C.stop(S,now))C.crime(S,b,now);
+ let b=0;C.CRIMES.forEach((c,i)=>{if(S.cx>=c.need&&C.crimeChance(S,i)>=45)b=i});S.n=100;while(S.n>=C.hc(C.CRIMES[b].c)&&!C.stop(S,now))C.crime(S,b,now);
  for(let g=0;g<5;g++)if(C.gymOk(S,g))S.gym=g;
  const T=[...C.NPC].reverse().find(t=>(S.hitT[t.key]||0)<=now&&t.st.reduce((a,b)=>a+b)<C.total(S)*(t.key=='n4'||t.key=='n8'?1:.8));if(T&&S.e>=35&&S.life>80&&Math.random()<.5){const r=C.attack(S,T,now);if(r.win>0)C.spoil(S,T,'mug')}
  while(S.e>=10&&!C.stop(S,now))C.train(S,Object.keys(S.st).sort((a,b)=>S.st[a]-S.st[b])[0],1,now);
