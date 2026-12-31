@@ -17,7 +17,7 @@ function wants(S, now) {
     return { ...o, t: '任意图纸', ic: 'book', f: x => x.bpk, n: 1 + (h(5) * 2 | 0), m }; });
 }
 // 从背包里挑出要交的货：先交便宜的
-const picks = (S, w) => { let n = w.n; const out = []; for (const [id, q] of Object.entries(S.inv).filter(([id]) => w.f({ ...ITEMS[id], id })).sort((a, b) => ITEMS[a[0]].v - ITEMS[b[0]].v)) { const u = Math.min(n, q); out.push([id, u]); n -= u; if (!n) break; } return { out, have: w.n - n, v: out.reduce((a, [id, u]) => a + ITEMS[id].v * u, 0) }; };
+const picks = (S, w) => { let n = w.n; const out = []; for (const [id, q] of Object.keys(S.inv).map(id => [id, invF(S, id)]).filter(([id, q]) => q > 0 && w.f({ ...ITEMS[id], id })).sort((a, b) => ITEMS[a[0]].v - ITEMS[b[0]].v)) { const u = Math.min(n, q); out.push([id, u]); n -= u; if (!n) break; } return { out, have: w.n - n, v: out.reduce((a, [id, u]) => a + ITEMS[id].v * u, 0) }; };
 const wPay = (S, w, p, now) => Math.round(p.v * w.m * [.9, 1, 1.2][(trS(S, now).h[w.i] ?? 0) + 1] * (1 + bon(S, 'sell') / 200));
 const hagP = (S, w) => Math.min(90, Math.round(42 + tie(S, w.who) * 9 + skLv(S, 'social')[0] * .5));
 function wSell(S, i, now) { const w = wants(S, now)[i], T = trS(S, now), p = w && picks(S, w); if (!w || T.d['w' + i] || p.have < w.n) return null; const c = wPay(S, w, p, now); for (const [id, n] of p.out) give(S, id, -n); S.cash += c; T.d['w' + i] = 1; const r = relOf(S, w.who); S.rel[w.who] = [r[0] + 3, ...r.slice(1)]; cnt(S, 'trade'); return { c, w }; }

@@ -60,7 +60,7 @@ function wellGo(S, i, now) {
 function leaveWell(S) { const w = S.well; if (!w) return null; S.cash += w.c; for (const k in w.it) give(S, k, w.it[k]); S.well = null; cnt(S, 'well'); log(S, `从深井第 ${w.d - 1} 层带回 ${fmt(w.c)} 信用点。`); return w; }
 // 玩家店铺：货架就是寄售列表，其他玩家能直接买；居民也会按标价来买，钱进收银机
 const SHOPT = { mix: ['杂货铺', '什么都卖，什么都卖得一般', () => 1, 1.15, 'crate'], arms: ['装备店', '买武器、护具、弹药和图纸的人更多', i => i.slot || i.ammo || i.bpk, 1.8, 'katana'], mats: ['材料铺', '买材料的人更多', i => i.mat, 1.8, 'hex'], food: ['药食铺', '买药品和吃食的人更多', i => !i.slot && !i.mat && !i.cur && !i.trade && !i.ammo && !i.bpk, 1.8, 'bowl'], old: ['旧物店', '买旧物和外地特产的人更多', i => i.cur || i.trade, 1.8, 'vase'] };
-const SHOPP = [5000, 20000, 60000, 180000, 500000, 1500000], shelf = S => S.shop ? 8 + S.shop.lv * 2 : 6, SHST = [0, 10, 40, 120, 350, 1000], shStar = n => SHST.findLastIndex(x => n >= x);
+const SHOPP = [5000, 20000, 60000, 180000, 500000, 1500000], shelf = S => (S.shop ? 8 + S.shop.lv * 2 : 6) + shfX(S), SHST = [0, 10, 40, 120, 350, 1000], shStar = n => SHST.findLastIndex(x => n >= x);
 const fair = (id, now) => { const i = ITEMS[id]; return Math.max(1, Math.round(i.trade ? sellAt(id, now) * 1.08 : (i.v || 0) * (i.slot ? .42 : .64))); };
 const TICK = 20 * MIN, shopRate = (S, now) => { const s = S.shop; return .3 * (1 + shStar(s.sold) * .12) * (1 + s.lv * .06) * (s.ck ? 1.25 : 1) * (s.ad > now ? 2 : 1); };
 const wantP = (S, l, now) => { const i = ITEMS[l.it], T = SHOPT[S.shop.th], q = l.p / l.n / fair(l.it, now); return Math.max(0, Math.min(.95, (T[2](i) ? T[3] : .7) * .75 * Math.pow(Math.max(0, 1.75 - q) / .75, 1.6))); };
