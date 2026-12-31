@@ -1,5 +1,5 @@
 // 借忆之城：独立服务器。没有填网址时什么都不做；填了以后，用同一套 room/db/user 接口接到 Net 上
-const SRV = { url: '', key: '' };   // 公开钥匙，本来就会出现在网页里；真正的权限由服务器上的函数控制
+const SRV = { url: 'https://pwojfttvcyzajhvfykke.supabase.co', key: 'sb_publishable_JuyMRoqOSsPGi5j82ZdNNA_AGIJ9xoW' };   // 公开钥匙，本来就会出现在网页里；真正的权限由服务器上的函数控制
 const SRE = { name: '代号要 2 到 12 个字，不能有特殊符号', pw: '密码要 8 到 72 位', taken: '这个代号已经有人用了', bad: '代号或密码不对', slow: '操作太快了，等一会儿再试', net: '连不上服务器，稍后再试', auth: '登录过期了，请重新登录', size: '存档太大，没有上传', gone: '对方还没有上线过', safe: '对方正受保护，这次没有生效' };
 const Srv = {
   acc: null, ping: 0, st: 'off', cards: {}, on: new Set, ev: {}, rev: 0, cid: 0, eid: 0, last: 0, sent: new Set, fail: 0, card: null, peersCb: null, snapCb: null, connCb: null,
