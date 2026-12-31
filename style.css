@@ -146,3 +146,4 @@ form{display:flex;gap:9px;margin:10px 0}input[type=text],input[type=number],sele
 /* 健身房 */
 .gy_{display:grid;gap:9px}.gy_ .bx{padding:11px 13px}.gy_ p{margin:6px 0;font-size:15px}.gy_ .bt{margin:6px 0 0}.gh{display:flex;align-items:center;gap:11px}.gh span{flex:1}.gh b{display:block;font-size:18px;line-height:1.25}.gh small{color:var(--m);font-size:14px}.gh i{font-style:normal;font-weight:700;color:var(--y)}.ru_ p{display:flex;justify-content:space-between;font-size:19px;margin:0}.ru_ .tq_{height:170px}@media(min-width:900px){.gy_{grid-template-columns:1fr 1fr}}
 .sat{display:inline-block;border:1px solid #ff9a4d;color:#ffb27a;font-size:13px;line-height:18px;font-weight:700;padding:0 6px;margin-right:2px;white-space:nowrap}
+.est{border-bottom:1px solid var(--l);padding-bottom:10px}.est .row{border:0}.est .bt{margin:6px 0 0}

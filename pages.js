@@ -1,5 +1,5 @@
 // 借忆之城：扩展页面（在 game.js 之前加载，运行时才取用其中的函数）
-const sub_ = (k, z, x, who, n, line) => `${top_('home,' + z, x, who, n, line, ['zone:' + z, CITY.home.a[z][0]])}<div class="w">${resBox()}`;
+const sub_ = (k, z, x, who, n, line) => ST_.em ? '<div>' : `${top_('home,' + z, x, who, n, line, ['zone:' + z, CITY.home.a[z][0]])}<div class="w">${resBox()}`;
 const MC = ['#4c5956', '#c98a52', '#d5dade', '#e6dc1e', '#4db8ff', '#ee33c6'];
 const card_ = (n, q) => { const s = ['♠', '♥', '♣', '♦'][q % 4], v = ['', 'A', 2, 3, 4, 5, 6, 7, 8, 9, 10, 'J', 'Q', 'K'][n]; return `<span class="cd ${q % 2 ? 'rd' : ''}">${v}<i>${s}</i></span>`; };
 const bjSum = h => { let t = h.reduce((a, [n]) => a + Math.min(10, n), 0); if (h.some(([n]) => n == 1) && t < 12) t += 10; return t; }, deal = () => [1 + Math.random() * 13 | 0, Math.random() * 4 | 0];

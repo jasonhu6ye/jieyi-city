@@ -39,7 +39,7 @@ const SBF = { sky: [250, 'med', 5], sea: [900, 'chip', 4], noo: [1800, 'drink', 
 const LOTP = 500, lotW = d => String(hash(d * 7919) * 1000 | 0).padStart(3, '0'), lotPr = (n, w) => n == w ? 1e5 : n.slice(1) == w.slice(1) ? 5000 : n[2] == w[2] ? 1000 : 0;
 const lotSync = (S, now) => { const d = dayOf(now); if (S.lot.d == d) return; if (S.lot.n?.length) { const w = lotW(S.lot.d), v = S.lot.n.reduce((a, n) => a + lotPr(n, w), 0); addMail(S, '彩票站', `开奖号码 ${w}`, `你买了 ${S.lot.n.length} 张：${S.lot.n.join('、')}。${v ? `中了 ${fmt(v)}。` : '这次没有中。'}`, v ? [v] : null, now); } S.lot = { d, n: [] }; };
 // 出租房
-const RENTM = 5, RTD = [[1, .02], [3, .054], [7, .112]], rentGo = (S, i, d, now) => { const r = S.rent[i], x = RTD[d]; if (!r || r.t > now || !x) return 0; const v = Math.round(HOUSES[r.h][2] * x[1]); S.cash += v; r.t = now + x[0] * DAY; r.w = pick(Object.keys(FOLKS)); return v; };
+const RENTM = 8, RTD = [[1, .02], [3, .054], [7, .112]];
 TRACK.push(['手艺人', '次街头生意得手', S => S.cnt.st || 0, [10, 100, 500, 2000, 8000]], ['主谋', '桩大案', S => S.cnt.oc || 0, [1, 8, 30, 100, 300]], ['房东', '套出租房', S => S.rent.length, [1, 2, 3, 4, 5]]);
 VIR.forEach((_, i) => { ITEMS['v_' + i].fx = (S, now) => { if (!S.pw) return { err: '破解到一半的时候再用' }; S.pw.x += VIR[i][3]; give(S, 'v_' + i, -1); return { t: `病毒替你多争取了 ${VIR[i][3]} 次机会。` }; }; });
 
