@@ -101,7 +101,7 @@ const ART = {
     facade(c, 0, 116, -4, '#1c2a33', r, '#f59a5c'); facade(c, 150, 104, 50, '#22303a', r, '#f59a5c'); facade(c, 254, 118, 12, '#1a262f', r, '#f7d38a');
     facade(c, 416, 120, 36, '#243039', r, '#f59a5c'); facade(c, 536, 96, -4, '#1b2831', r, '#7fd8cf'); facade(c, 664, 126, 26, '#212f38', r, '#f7d38a'); facade(c, 790, 110, -4, '#1a262f', r, '#f59a5c');
     R(c, 116, G - 70, 34, 70, '#0e171c'); R(c, 372, G - 52, 44, 52, '#0e171c'); R(c, 632, G - 60, 32, 60, '#0e171c');
-    metro(c, 22); shop(c, 160, 84, '老秦面档', '#e2553f', '#f7c067', r); shop(c, 268, 92, '白鸢诊所', '#49d6c6', '#bdeee2', r); shop(c, 430, 92, '军火五金', '#e6ff3d', '#d98a45', r); shop(c, 548, 74, '借忆典当', '#ff7a5c', '#e8a08a', r); shop(c, 680, 94, '归家公寓', '#7fd8cf', '#7aa9a4', r);
+    metro(c, 22); shop(c, 160, 84, '老秦职介', '#e2553f', '#f7c067', r); shop(c, 268, 92, '白鸢诊所', '#49d6c6', '#bdeee2', r); shop(c, 430, 92, '军火黑市', '#e6ff3d', '#d98a45', r); shop(c, 548, 74, '寄售行', '#ff7a5c', '#e8a08a', r); shop(c, 680, 94, '归家公寓', '#7fd8cf', '#7aa9a4', r);
     sign(c, 120, 60, '雨棚街', '#e6ff3d', { v: 1, size: 18 }); sign(c, 384, 78, '麻将', '#ff7a5c', { v: 1, size: 18 }); sign(c, 636, 52, '足浴按摩', '#ff7a5c', { v: 1, size: 14 }); sign(c, 520, 40, '酒', '#ffd15c', { v: 1, size: 22, solid: 1 });
     for (const [a, b] of [[110, 260], [250, 420], [410, 540], [630, 800]]) { cable(c, a, 58, b, 66, 26); cable(c, a, 64, b, 60, 38); }
     lamp(c, 146, '#ffcf8a'); lamp(c, 412, '#ffcf8a'); lamp(c, 660, '#ffcf8a'); vend(c, 384, '#e2553f'); vend(c, 808, '#49d6c6');
@@ -117,6 +117,7 @@ const ART = {
     metro(c, 22);
     for (const [x, n] of [[120, 3], [250, 2], [420, 4], [560, 3], [700, 5], [850, 5]]) for (let j = 0; j < n; j++) container(c, x + (j % 2) * 8, G - 30 * (j + 1), 104, C[(x + j * 3) % 4], j == 1 ? ['天穹', '危险品', '冷链'][x % 3] : '');
     lamp(c, 236, '#d8ecc0'); lamp(c, 545, '#d8ecc0'); lamp(c, 690, '#d8ecc0'); sign(c, 370, G - 78, '沉塘码头', '#ffd15c', { v: 1, size: 15 });
+    for (const [x, n, q] of [[256, '训练馆', '#ff5a4a'], [446, '证券行', '#e6ff3d'], [712, '劫案指挥部', '#6fe8dc']]) { R(c, x, G - 50, 78, 50, '#0c1517'); R(c, x + 6, G - 40, 66, 40, '#e8b060'); R(c, x + 6, G - 14, 66, 14, '#8a5a30'); R(c, x + 38, G - 40, 2, 40, '#0c1517'); glow(c, x + 39, G - 24, 60, '#ffb060', .4); sign(c, x - 2, G - 74, n, q, { size: 14 }); }
     for (let i = 0; i < 9; i++) { const x = 380 + r() * 460; R(c, x, G - 11, 9, 11, '#28383c'); R(c, x, G - 11, 9, 2, '#708a86'); }
     return { S, far, mid, main: cv };
   },
@@ -127,7 +128,7 @@ const ART = {
     sign(m, 60, 66, '不夜里', '#ffe08a', { size: 26 }); sign(m, 360, 56, '忘忧', '#6fe8dc', { v: 1, size: 24 }); sign(m, 640, 70, '记忆九折', '#ffe08a', { size: 20 });
     const cv = mk(w, G), c = cv.getContext('2d');
     facade(c, 90, 110, 30, '#2a1626', r, '#ffb06a'); facade(c, 230, 100, -4, '#25131f', r, '#ff7a6a'); facade(c, 370, 190, 34, '#2d1828', r, '#ffb06a'); facade(c, 600, 110, -4, '#25131f', r, '#ff7a6a'); facade(c, 740, 160, 20, '#2a1626', r, '#ffe08a');
-    metro(c, 22); shop(c, 98, 92, '烧鸟屋', '#ff5a4a', '#ffbe62', r); shop(c, 240, 82, '改装铺', '#6fe8dc', '#7fbdb6', r); shop(c, 610, 90, '催眠舱', '#ff8ab0', '#d890a8', r); shop(c, 756, 100, '讨债公司', '#ffe08a', '#c98a52', r);
+    metro(c, 22); shop(c, 98, 92, '帮会堂', '#ff5a4a', '#ffbe62', r); shop(c, 240, 82, '改装铺', '#6fe8dc', '#7fbdb6', r); shop(c, 610, 90, '夜校', '#ff8ab0', '#d890a8', r); shop(c, 756, 100, '拘留所', '#ffe08a', '#c98a52', r);
     R(c, 400, G - 76, 126, 76, '#12090f'); R(c, 440, G - 52, 46, 52, '#ffdf9a'); R(c, 462, G - 52, 2, 52, '#12090f'); R(c, 440, G - 14, 46, 14, '#c9673f'); glow(c, 463, G - 26, 70, '#ff8a5a', .5);
     for (let i = 0; i < 126; i += 6) R(c, 400 + i, G - 78, 3, 3, '#ffe08a'); sign(c, 424, 64, '蜃楼', '#ff5a7a', { size: 34 });
     for (let x = 90; x < 890; x += 24) { const y = 142 + Math.sin(x / 40) * 5; if (x > 390 && x < 540) continue; R(c, x, y, 9, 9, '#e8432f'); R(c, x + 6, y, 3, 9, '#ff9a5a'); R(c, x + 2, y - 2, 5, 2, '#ffe08a'); R(c, x + 4, y + 9, 1, 4, '#ffe08a'); glow(c, x + 4, y + 4, 13, '#ff6a3a', .35); }
@@ -201,10 +202,7 @@ const LOOK = {
   gui: { name: '灰鸽', skin: '#cfa78c', hair: '#7a8488', hs: 'hood', coat: '#59656a', coat2: '#384246', pants: '#232b2e', acc: '#8ff5cc', eye: '#8ff5cc', mask: '#232b2e', bg: ['#1c2a2c', '#8ff5cc'] },
   shen: { name: '沈砚', skin: '#e8cdb8', hair: '#14181c', hs: 'slick', coat: '#f2f4ee', coat2: '#b4c2c2', pants: '#dfe6e2', acc: '#d6402f', eye: '#d6402f', bg: ['#8ea2a5', '#f4f5ef'] },
   sky: { name: '天听', skin: '#0f3344', hair: '#d8fff4', hs: 'halo', coat: '#0a2030', coat2: '#04070d', pants: '#04070d', acc: '#d8fff4', eye: '#ffffff', ghost: 1, bg: ['#04070d', '#1c5a72'] },
-  debt: { name: '讨债人', skin: '#c49a7a', hair: '#1a1210', hs: 'slick', coat: '#3a2a4a', coat2: '#241a30', pants: '#1a1420', acc: '#ffe08a', eye: '#2a1c14', glasses: '#ffe08a', bg: ['#3a1a2a', '#c98a52'] },
-  thug: { skin: '#b0866a', hair: '#e2553f', hs: 'mohawk', coat: '#5a3a2c', coat2: '#38241c', pants: '#20282a', acc: '#e2553f', eye: '#ff5a4a', mask: '#23282a', wp: 'bat' },
-  gun: { skin: '#a87a5c', hair: '#1a1a1a', hs: 'hood', coat: '#3f4a3a', coat2: '#283024', pants: '#1a201a', acc: '#e6ff3d', eye: '#e6ff3d', mask: '#1a201a', wp: 'gun' },
-  guard: { skin: '#cfd8d6', hair: '#e8eeea', hs: 'helm', coat: '#e8eeea', coat2: '#9fb0b0', pants: '#5d7175', acc: '#d6402f', eye: '#d6402f', wp: 'gun', big: 1 }
+  debt: { name: '讨债人', skin: '#c49a7a', hair: '#1a1210', hs: 'slick', coat: '#3a2a4a', coat2: '#241a30', pants: '#1a1420', acc: '#ffe08a', eye: '#2a1c14', glasses: '#ffe08a', bg: ['#3a1a2a', '#c98a52'] }
 };
 function man(c, x, y, L, o = {}) {
   const d = o.dir || 1, w = o.walk ? Math.sin(o.t * 11) : 0, b = o.walk ? Math.abs(Math.round(w)) : Math.sin(o.t * 2.2 + x) > .4 ? 1 : 0, k = L.big ? 2 : 0;
@@ -234,22 +232,6 @@ function man(c, x, y, L, o = {}) {
   if (L.hs == 'halo') R(c, -7, h - 5, 14, 1, q);
   c.restore();
 }
-const MON = {
-  thug: (c, x, y, o) => man(c, x, y, LOOK.thug, o), gun: (c, x, y, o) => man(c, x, y, LOOK.gun, o), guard: (c, x, y, o) => man(c, x, y, LOOK.guard, o),
-  shen: (c, x, y, o) => { man(c, x, y, LOOK.shen, o); if (o.pose != 'slash') for (let i = 0; i < 22; i++) R(c, x - 6 - i * .5, y - 18 + i * .8, 1, 2, '#eafff8'); },
-  door: (c, x, y, o) => man(c, x, y, LOOK.door, o),
-  drone(c, x, y, o) { const b = y - 26 + Math.sin(o.t * 3 + x) * 3; R(c, x - 11, b - 5, 22, 11, '#43555a'); R(c, x - 11, b - 5, 22, 3, '#8fa5a8'); R(c, x - 11, b + 4, 22, 2, '#1d282c'); R(c, x - 6, b - 1, 8, 6, '#0a0e10'); R(c, x - 5, b, 5, 4, '#ff5a4a'); R(c, x - 5, b, 2, 2, '#ffd9c0'); for (const s of [-1, 1]) { R(c, x + s * 13 - 1, b - 9, 2, 8, '#1d282c'); const w = Math.sin(o.t * 60) > 0 ? 8 : 5; R(c, x + s * 13 - w, b - 10, w * 2, 1, '#cfe0de'); } R(c, x - 3, b + 6, 3, 6, '#1d282c'); },
-  hound(c, x, y, o) { const w = Math.sin(o.t * 5) * 1; R(c, x - 14, y - 20 + w, 25, 10, '#4a4038'); R(c, x - 14, y - 20 + w, 25, 3, '#8a7a64'); for (const i of [-12, -6, 4, 8]) { R(c, x + i, y - 11, 3, 6, '#2a241f'); R(c, x + i - 1, y - 6, 3, 6, '#8a7a64'); } R(c, x - 23, y - 27 + w, 13, 9, '#5d5044'); R(c, x - 27, y - 22 + w, 7, 4, '#5d5044'); R(c, x - 21, y - 25 + w, 5, 2, '#ff5a4a'); R(c, x - 14, y - 32 + w, 3, 6, '#5d5044'); R(c, x - 26, y - 18 + w, 5, 1, '#eafff8'); R(c, x + 10, y - 26 + w, 2, 8, '#2a241f'); },
-  bun(c, x, y, o) { const w = Math.sin(o.t * 6) > 0 ? 1 : 0; R(c, x - 6, y - 11, 13, 7, '#f2ead6'); R(c, x - 6, y - 6, 13, 2, '#c9b996'); for (const i of [-5, 4]) R(c, x + i, y - 4, 2, 4, '#c9b996'); R(c, x + 5, y - 16, 8, 8, '#f2ead6'); R(c, x + 6, y - 14, 6, 3, '#1d282c'); R(c, x + 7, y - 14, 1, 2, '#e6ff3d'); R(c, x + 10, y - 14, 1, 2, '#e6ff3d'); R(c, x + 5, y - 18, 2, 3, '#e2553f'); R(c, x + 11, y - 18, 2, 3, '#e2553f'); R(c, x - 8, y - 14 - w * 2, 2, 5, '#e2553f'); },
-  warden(c, x, y, o) {   // 守井者
-    const b = Math.sin(o.t * 2) * 2; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const a = 12 + i * 11; for (let k = 0; k <= 10; k++) { const u = k / 10; R(c, x + s * (8 + a * u) - 1, y - 34 + b * (1 - u) - Math.sin(u * 2.4) * 16 + u * 34, 3, 4, k % 3 ? '#1d4a42' : '#6fb89c'); } }
-    R(c, x - 17, y - 58 + b, 34, 30, '#163a35'); R(c, x + 12, y - 58 + b, 5, 30, '#4f9a84'); R(c, x - 17, y - 58 + b, 34, 3, '#8ff5cc'); R(c, x - 13, y - 51 + b, 22, 13, '#04100f'); for (let i = 0; i < 3; i++) R(c, x - 11 + i * 7, y - 47 + b, 4, 5, '#ff6a4a'); for (let i = 0; i < 5; i++) { R(c, x - 12 + i * 5, y - 32 + b, 3, 6, '#0a201e'); cable(c, x - 14 + i * 7, y - 58 + b, x - 26 + i * 13, y - 100, -4, '#2f7d62'); } R(c, x - 8, y - 66 + b, 16, 8, '#0f2a27'); R(c, x - 6, y - 64 + b, 4, 3, '#8ff5cc');
-  },
-  sky(c, x, y, o) {      // 天听：由面孔组成的环
-    const t = o.t, cy = y - 58; for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + t * .3, X = x + Math.cos(a) * 33, Y = cy + Math.sin(a) * 40; R(c, X - 5, Y - 6, 10, 12, i % 3 ? '#3f97a4' : '#e8b48a'); R(c, X - 5, Y - 6, 3, 12, '#0f3344'); R(c, X - 2, Y - 2, 2, 1, '#04070d'); R(c, X + 2, Y - 2, 2, 1, '#04070d'); R(c, X, Y + 3, 3, 1, '#04070d'); }
-    c.fillStyle = FLASH || '#d8fff4'; c.beginPath(); c.ellipse(x, cy, 19, 12, 0, 0, 7); c.fill(); c.fillStyle = FLASH || '#0a2030'; c.beginPath(); c.arc(x - 3, cy + Math.sin(t) * 2, 9, 0, 7); c.fill(); R(c, x - 6, cy - 3, 5, 5, '#ff6a4a'); R(c, x - 5, cy - 3, 2, 2, '#ffffff');
-  }
-};
 
 // ---------- 对话头像 64×64 ----------
 const PCACHE = {};

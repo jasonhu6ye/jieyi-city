@@ -1,40 +1,58 @@
-// 借忆之城：联机。没有连接时游戏照常单机运行
-const EPOCH = 1800, RAID_HP = 6000;
-const RAIDS = [['warden', '百足守井者'], ['sky', '天听残响'], ['hound', '夜巡铁獒王']];
+// 借忆之城：联机。每个玩家只写自己的名片；袭击、劫狱、购买、赠送都记在动作方的名片里，由对方读取后结算
+const EPOCH = 1800, RAID_HP = 4000;
+const RAIDS = ['天穹押运列车', '蜃楼地下金库', '深井备份库'];
 const epoch = () => Math.floor(Date.now() / 1000 / EPOCH);
-const num = (v, max = 1e30) => { v = Number(v); return Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : 0; };
+const num = (v, max = 1e15) => { v = Number(v); return Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : 0; };
 const str = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').slice(0, n);
-const clean = d => d && typeof d == 'object' ? { n: str(d.n, 12) || '无名氏', j: JOBS[d.j] ? d.j : 'blade', c: num(d.c, 5) | 0, l: num(d.l, 9999) | 0, p: num(d.p), dps: num(d.dps), hp: num(d.hp) || 1, z: ZONES[d.z] ? d.z : 'street', top: num(d.top, 9999) | 0, duel: num(d.duel, 1e6) | 0, rb: num(d.rb, 9999) | 0, b: Array.isArray(d.b) ? [num(d.b[0]), num(d.b[1], 6000)] : [0, 0] } : null;
+const arr = (a, n) => Array.isArray(a) ? a.slice(0, n).filter(x => x && typeof x == 'object') : [];
+const clean = d => d && typeof d == 'object' ? {
+  n: str(d.n, 12) || '无名氏', j: ORIGIN[d.j] ? d.j : 'blade', c: num(d.c, 5) | 0, l: Math.max(1, num(d.l, 999) | 0), st: [0, 1, 2, 3].map(i => Math.max(1, num(d.st?.[i], 1e9))), wp: GEARS[d.wp]?.wp ? d.wp : null, ar: Math.max(1, num(d.ar, 3.5)),
+  c$: num(d.c$), w: num(d.w), h: num(d.h), jl: num(d.jl), tr: d.tr ? 1 : 0, f: str(d.f, 10).trim(), r: num(d.r, 1e9), sp: str(d.sp, 80), b: arr2(d.b), t: num(d.t),
+  a: arr(d.a, 12).map(x => ({ i: num(x.i), k: str(x.k, 6), to: str(x.to, 80), v: num(x.v, 1e7), it: (typeof x.it == 'string' && Object.hasOwn(ITEMS, x.it)) ? x.it : null, n: num(x.n, 99) | 0, w: str(x.w, 5) })), li: arr(d.li, 6).filter(x => (typeof x.it == 'string' && Object.hasOwn(ITEMS, x.it))).map(x => ({ i: num(x.i), it: x.it, n: Math.max(1, num(x.n, 99) | 0), p: Math.max(1, num(x.p, 1e12)) }))
+} : null;
+const arr2 = b => Array.isArray(b) ? [num(b[0]), num(b[1], RAID_HP)] : [0, 0];
 const Net = {
-  room: null, db: null, id: null, on: false, write: false, peers: [], board: [], chat: [], msgs: [], seen: new Set, dmg: {}, cb: () => { }, start: Date.now(),
-  card(S) { const s = stats(S); return { n: S.name, j: S.job, c: S.col, l: S.lvl, p: s.power, dps: Math.round(s.dps), hp: Math.round(s.hp), z: S.zone, top: S.topD, duel: S.duel, rb: S.rb, b: [S.boss.e, S.boss.p] }; },
+  room: null, db: null, id: null, on: false, write: false, ready: false, busy: false, peers: [], board: [], chat: [], msgs: [], seen: new Set, dmg: {}, cb: () => { }, start: Date.now(),
+  card(S) { const o = { n: S.name, j: S.job, c: S.col, l: S.lvl, st: eff(S), wp: S.eq.wp || null, ar: +arOf(S).toFixed(2), c$: Math.round(S.cash), w: Math.round(S.cash + S.bank + HOUSES[S.house][2]), h: S.hosp, jl: S.jail, tr: S.trip ? 1 : 0, f: S.fac, r: Math.round(S.resp), sp: S.sp, b: [S.raid.e, S.raid.p], a: S.acts, li: S.list, t: Date.now() }; return o; },
+  all() { const m = {}; for (const p of [...this.board, ...this.peers]) if (p.key != this.id) m[p.key] = p; return Object.values(m); },
+  find(k) { return this.all().find(p => p.key == k); }, online(k) { return this.peers.some(p => p.key == k); },
   note(key, b) { if (b[0] != epoch()) return; if (this.dmgE != b[0]) { this.dmgE = b[0]; this.dmg = {}; } this.dmg[key] = Math.max(this.dmg[key] || 0, b[1]); },
-  raid(S) { if (this.dmgE != epoch()) { this.dmgE = epoch(); this.dmg = {}; } let t = S.boss.e == epoch() ? S.boss.p : 0; for (const k in this.dmg) if (k != this.id) t += this.dmg[k]; return Math.min(RAID_HP, t); },
-  push(S) { if (!this.room) return; this.room.presence({ g: this.card(S), m: this.msgs }).catch(() => { }); },
-  say(S, t) { t = str(t, 60).trim(); if (!t) return; const m = { i: Date.now(), t }; this.msgs = [...this.msgs, m].slice(-3); this.add({ who: S.name, t, me: 1, at: m.i }); this.push(S); },
-  add(m) { this.chat.push(m); if (this.chat.length > 60) this.chat.shift(); this.cb('chat'); },
+  raid(S) { if (this.dmgE != epoch()) { this.dmgE = epoch(); this.dmg = {}; } let t = S.raid.e == epoch() ? S.raid.p : 0; for (const k in this.dmg) if (k != this.id) t += this.dmg[k]; return Math.min(RAID_HP, t); },
+  act(S, o) { S.acts = [{ i: Date.now(), ...o }, ...S.acts].slice(0, 12); this.push(S); this.save(S); },
+  // 结算别人对我做的事
+  inbox(S, now) {
+    if (!this.id) return []; const out = []; for (const p of this.all()) for (const x of p.a) {
+      const id = p.key.slice(0, 40) + x.i; if (x.to != this.id || S.seen.includes(id) || x.i < S.born || x.i < now - 3 * 24 * HR) continue; S.seen.push(id); if (S.seen.length > 150) S.seen.shift(); let m = '';
+      if (x.k == 'hit') { if (S.lvl < 3 || S.hosp > now || S.trip) continue; const c = x.w == 'mug' ? Math.round(Math.min(x.v, S.cash * .05)) : 0; S.cash -= c; hosp(S, now, x.w == 'hosp' ? 25 : 10, `被${p.n}袭击`); m = `${p.n} 袭击了你${c ? `，抢走 ${fmt(c)} 信用点` : ''}，你被送进医院。`; }
+      if (x.k == 'bust' && S.jail > now) { S.jail = 0; m = `${p.n} 把你从拘留所捞了出来。`; }
+      if (x.k == 'buy') { const q = S.list.findIndex(l => l.i == x.v); if (q >= 0) { const l = S.list.splice(q, 1)[0]; S.cash += l.p; m = `${p.n} 买走了你寄售的${ITEMS[l.it].n}×${l.n}，收入 ${fmt(l.p)}。`; } }
+      if (x.k == 'gift' && x.it) { const n = Math.min(10, x.n); give(S, x.it, n); m = `${p.n} 送给你${(typeof x.it == 'string' && Object.hasOwn(ITEMS, x.it)).n}×${n}。`; }
+      if (m) { log(S, m, now); out.push(m); }
+    } return out;
+  },
+  push(S) { if (this.room && S) this.room.presence({ g: this.card(S), m: this.msgs }).catch(() => { }); },
+  say(S, t) { t = str(t, 80).trim(); if (!t) return; const m = { i: Date.now(), t }; this.msgs = [...this.msgs, m].slice(-3); this.add({ who: S.name, t, me: 1, at: m.i }); this.push(S); },
+  add(m) { this.chat.push(m); if (this.chat.length > 80) this.chat.shift(); this.cb('chat'); },
   async init(getS, onCloud) {
-    const C = window.claude; if (!C?.use) return this.cb('off');
+    const C = window.claude; if (!C?.use) return;
     C.use('room').then(room => {
-      if (!room) return this.cb('off'); this.room = room; const end = () => { this.on = false; this.room = null; this.peers = []; this.cb('peers'); };
-      room.onConnection(v => { this.on = v; this.cb('peers'); if (v && getS()) this.push(getS()); }, end);
+      if (!room) return; this.room = room; const end = () => { this.on = false; this.room = null; this.peers = []; this.cb('peers'); };
+      room.onConnection(v => { this.on = v; if (v) this.push(getS()); this.cb('peers'); }, end);
       room.onPeers(({ peers }) => {
         const by = {}; for (const p of peers) {
           if (p.isMe || p.kind != 'viewer') continue; const g = clean(p.presence.g); if (!g) continue; const key = p.by || p.peer; by[key] = { ...g, key }; this.note(key, g.b);
-          if (Array.isArray(p.presence.m)) for (const m of p.presence.m.slice(-3)) { const id = p.peer + num(m?.i), t = str(m?.t, 60); if (!t || this.seen.has(id)) continue; this.seen.add(id); if (num(m.i) > this.start - 6e5) this.add({ who: g.n, t, at: num(m.i) }); }
+          for (const m of arr(p.presence.m, 3)) { const id = p.peer + num(m.i), t = str(m.t, 80); if (!t || this.seen.has(id)) continue; this.seen.add(id); if (num(m.i) > this.start - 6e5) this.add({ who: g.n, t, at: num(m.i) }); }
         } this.peers = Object.values(by); this.cb('peers');
       }, end);
-    }).catch(() => this.cb('off'));
+    }).catch(() => { });
     try {
-      const [db, user] = await Promise.all([C.use('db'), C.use('user')]); if (!db || !user) return; this.id = await user.id(); this.db = db; if (!this.id) return;
-      this.write = (await user.can('data.write')) !== false;
-      db.collection('players').limit(200).onSnapshot(s => { this.board = s.docs.map(d => { const g = clean(d.data()); return g && { ...g, key: d.id }; }).filter(Boolean); this.board.forEach(g => this.note(g.key, g.b)); this.cb('board'); }, () => { });
-      const s = await db.doc(`data/users/${this.id}/save`).get(); if (s.exists) { const d = JSON.parse(s.data().s); if (d?.v == 2) onCloud(d); } this.ready = true;
+      const [db, user] = await Promise.all([C.use('db'), C.use('user')]); if (user) this.id = await user.id(); if (!db || !this.id) return; this.db = db; this.write = (await user.can('data.write')) !== false;
+      db.collection('players').limit(300).onSnapshot(s => { this.board = s.docs.map(d => { const g = clean(d.data()); return g && { ...g, key: d.id }; }).filter(Boolean); this.board.forEach(g => this.note(g.key, g.b)); this.cb('peers'); }, () => { });
+      const s = await db.doc(`data/users/${this.id}/save`).get(); if (s.exists) { const d = migrate(JSON.parse(s.data().s)); if (d) onCloud(d); } this.ready = true;
     } catch (e) { }
   },
-  busy: false, ready: false,
   async save(S) {
-    if (!this.db || !this.id || !this.write || !this.ready || this.busy) return; this.busy = true;
-    try { await this.db.doc(`players/${this.id}`).set(this.card(S)); await this.db.doc(`data/users/${this.id}/save`).set({ s: JSON.stringify(S) }); this.saved = Date.now(); } catch (e) { if (e?.code == 'not_permitted' || e?.code == 'permission_denied') this.write = false; } this.busy = false;
+    if (!this.db || !this.write || !this.ready || !S) return; if (this.busy) { this.again = 1; return; } this.busy = true;
+    try { await this.db.doc(`players/${this.id}`).set(this.card(S)); await this.db.doc(`data/users/${this.id}/save`).set({ s: JSON.stringify(S) }); this.saved = 1; } catch (e) { if (e?.code == 'not_permitted' || e?.code == 'permission_denied') this.write = false; } this.busy = false; if (this.again) { this.again = 0; this.save(S); }
   }
 };

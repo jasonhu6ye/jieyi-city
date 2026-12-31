@@ -1,5 +1,15 @@
-const C=require('../core.js');for(const job in C.JOBS){let S=C.newState('x',job,0),F=C.newRun(S),t=0,log=[],dead=0,nb=0;const dt=.1;
-function shop(){C.autoGear(S);for(let g=0;g<40;g++){const o=[];for(const k in C.UPS)if(S.up[k]<(C.UPS[k].max||1e9))o.push([C.upCost(S,k)*({atk:1,hp:F.hurtbad?0.8:1.5,spd:.5,crit:1,luck:.6}[k]),()=>C.buy(S,k,1),C.upCost(S,k)]);for(const k in C.CREW)if(S.story>=C.CREW[k].after)o.push([C.crewCost(S,k)*.8,()=>C.hire(S,k,1),C.crewCost(S,k)]);o.sort((a,b)=>a[0]-b[0]);if(o[0][2]>S.cash)break;o[0][1]()}for(const k in C.SLOT)C.forge(S,k)}
-const em=(k,o)=>{if(k=='dead')dead++;if(k=='story'){log.push(`ch${o.n}@${(t/60).toFixed(0)}m(L${S.lvl})`);const z=C.ZK[S.story];if(z){S.zone=z;S.wave=1}}};
-const lim=+process.argv[2]*3600;while(t<lim&&S.story<6){C.tick(S,F,dt,em);t+=dt;if(Math.floor(t/8)!=Math.floor((t-dt)/8)){shop();}if(Math.floor(t/60)!=Math.floor((t-dt)/60)){S.push=true; if(+process.argv[3]&&C.echoGain(S)>=+process.argv[3]*(1+nb)&&S.zone=='tower'&&C.curHeat(S)<=6&&t-(F.b||0)>5400){log.push(`RB+${C.echoGain(S)}@${(t/60).toFixed(0)}`);S=C.rebirth(S);F=C.newRun(S);F.b=t;nb++}}}
-console.log(job,(t/3600).toFixed(1)+'h',log.join(' '),'dead',dead,S.zone,C.curHeat(S),'top',S.topD,'up',JSON.stringify(S.up),'rate',C.fmt(S.rate.c),'echo',C.echoGain(S))}
+// 模拟一个每天上线若干次的玩家：node tests/balance.js 天数 每天次数
+const C=require('../core.js'),{HR,MIN}=C;for(const job of ['shot','blade','hack']){const S=C.newState('x',job,0,0);S.job2='data';let now=0,L=[];const D=+process.argv[2],N=+process.argv[3];
+for(let d=0;d<D&&S.story<6;d++)for(let k=0;k<N;k++){now=d*24*HR+k*(15/N)*HR+1;for(let r=0;r<8;r++){C.sync(S,now);C.payday(S,now);if(S.hosp>now||S.jail>now){now+=5*MIN;continue}
+ let b=0;C.CRIMES.forEach((c,i)=>{if(S.cx>=c.need&&C.crimeChance(S,i)>=45)b=i});while(S.n>=C.CRIMES[b].c&&!C.stop(S,now))C.crime(S,b,now);
+ for(let g=0;g<5;g++)if(C.gymOk(S,g))S.gym=g;
+ const T=[...C.NPC].reverse().find(t=>(S.hitT[t.key]||0)<=now&&t.st.reduce((a,b)=>a+b)<C.total(S)*(t.key=='n4'||t.key=='n8'?1:.8));if(T&&S.e>=35&&S.life>80&&Math.random()<.5){const r=C.attack(S,T,now);if(r.win>0)C.spoil(S,T,'mug')}
+ while(S.e>=10&&!C.stop(S,now))C.train(S,Object.keys(S.st).sort((a,b)=>S.st[a]-S.st[b])[0],1,now);
+ const buy=(k,n)=>{while(C.inv(S,k)<n&&S.cash>C.buyAt(S,k)*1.5){S.cash-=C.buyAt(S,k);C.give(S,k)}};
+ const m=C.STORYQ[S.story];if(C.canStory(S)){C.doStory(S);L.push(`ch${S.story}@d${d}.${k}(L${S.lvl},t${C.total(S)|0},cx${S.cx|0})`)}else if(m)for(const[q,v]of m.req)if(C.ITEMS[q])buy(q,v);
+ for(const e in C.EDU)if(!S.course&&!S.edu.includes(e)&&S.cash>C.EDU[e].p*1.2){S.cash-=C.EDU[e].p;S.course={k:e,t:now+C.EDU[e].h*HR}}
+ for(const id of C.stockOf(S,'home',now)){const g=GEARS[id],o=GEARS[S.eq[g.slot]];if((!o||o.g<g.g)&&S.lvl>=GLV[g.g]&&S.cash>g.v*1.6){S.cash-=g.v;C.give(S,id);C.equip(S,id)}}
+ if(C.HOUSES[S.house+1]&&S.cash>C.HOUSES[S.house+1][2]*1.2){S.house++;S.cash-=C.HOUSES[S.house][2]}
+ for(const i of['port','heart','arm','spine','skin','eye'])if((S.imp[i]||0)<(i=='port'?3:2)){buy('scrap',8);buy('chip',8);buy('nerve',3);C.install(S,i)}
+ now+=2*MIN}}
+console.log(job,L.join(' '),'| L',S.lvl,'tot',C.total(S)|0,'cx',S.cx|0,'cash',C.fmt(S.cash),'won',S.won,S.lost,'gym',S.gym,'house',S.house,'imp',JSON.stringify(S.imp),'eq',JSON.stringify(S.eq))}

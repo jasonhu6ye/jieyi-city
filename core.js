@@ -1,135 +1,148 @@
-// 借忆之城：放置战斗与成长规则（不涉及画面，可单独测试）
-const JOBS = {
-  blade: { name: '街头武士', desc: '血厚，攻击会溅射身后的敌人', atk: 1, hp: 1.4, spd: 1.2, crit: 5, splash: .4, sk: ['slash', 'roar', 'serum'] },
-  shot: { name: '夜行枪手', desc: '射速快，暴击高', atk: .9, hp: 1, spd: 1.7, crit: 18, splash: 0, sk: ['barrage', 'smoke', 'exec'] },
-  hack: { name: '网行者', desc: '骇入会跳到第二个目标，能瘫痪敌人', atk: 1.1, hp: .95, spd: 1.2, crit: 8, splash: .65, sk: ['surge', 'worm', 'freeze'] }
-};
-const SKILLS = {
-  slash: { name: '断潮斩', cd: 10, desc: '对全体造成 5 倍攻击' }, roar: { name: '战吼', cd: 24, desc: '6 秒内攻击 +60%' }, serum: { name: '血清', cd: 30, desc: '恢复 40% 生命', heal: 1 },
-  barrage: { name: '弹幕', cd: 9, desc: '射出 8 发子弹' }, smoke: { name: '烟幕', cd: 24, desc: '5 秒内闪避一切攻击', heal: 1 }, exec: { name: '处决', cd: 20, desc: '对单体造成 9 倍攻击' },
-  surge: { name: '过载', cd: 11, desc: '全体 4 倍攻击，瘫痪 1.5 秒' }, worm: { name: '蚀码', cd: 16, desc: '全体持续掉血 8 秒' }, freeze: { name: '强制重启', cd: 28, desc: '全体瘫痪 4 秒', heal: 1 }
-};
-const UPS = {
-  atk: { name: '武器改装', base: 12, g: 1.13, tip: n => `攻击 ${fmt(upVal(n, 8, 4))}` },
-  hp: { name: '皮下装甲', base: 12, g: 1.13, tip: n => `生命 ${fmt(upVal(n, 70, 26))}` },
-  spd: { name: '神经加速', base: 120, g: 1.55, max: 25, tip: n => `攻速 +${n * 4}%` },
-  crit: { name: '义眼校准', base: 90, g: 1.5, max: 30, tip: n => `暴击伤害 +${n * 8}%` },
-  luck: { name: '黑市人脉', base: 150, g: 1.6, max: 30, tip: n => `赏金 +${n * 6}%` }
-};
-const upVal = (n, a, b) => (a + b * n) * Math.pow(2, Math.floor(n / 15));   // 每 15 级翻倍
-const RAR = [{ n: '普通', c: '#aab8b6', m: 1, w: 60 }, { n: '精良', c: '#6fe08a', m: 1.45, w: 26 }, { n: '稀有', c: '#5cc8ff', m: 2.1, w: 10 }, { n: '史诗', c: '#ff6fa8', m: 3.1, w: 3.3 }, { n: '传说', c: '#ffd23d', m: 4.8, w: .7 }];
-const SLOT = {
-  wp: { n: '武器', s: 'atk', k: ['旧左轮', '震动短刀', '蜂鸟冲锋枪', '断潮热刃', '白鹭磁轨枪', '无声太刀'] },
-  skin: { n: '护甲', s: 'hp', k: ['胶皮雨衣', '编织甲', '石墨真皮', '防弹风衣', '陶瓷脊甲', '鲛皮外骨骼'] },
-  eye: { n: '义眼', s: 'critd', k: ['二手义眼', '猎隼', '解析之瞳', '夜枭', '重瞳', '千里镜'] },
-  arm: { n: '义臂', s: 'cash', k: ['旧夹钳', '液压右臂', '稳定腕架', '扒手三指', '蜘蛛手', '鎏金掌'] }
-};
-const SNAME = { atk: '攻击', hp: '生命', critd: '暴击伤害', cash: '赏金' };
-const ZONES = {
-  street: { name: '雨棚街', base: 0, need: 5, foes: ['thug', 'gun'], boss: ['door', '收数人阿彪'], sub: '底层居民区，面档和借忆典当铺挤在一起' },
-  dock: { name: '沉塘码头', base: 6, need: 6, foes: ['thug', 'drone', 'hound'], boss: ['hound', '双头铁獒'], sub: '走私船和无人货柜，雾里有狗叫' },
-  market: { name: '不夜里', base: 13, need: 7, foes: ['gun', 'thug', 'drone'], boss: ['door', '石头'], sub: '灯笼、改装铺和卖别人回忆的夜市' },
-  well: { name: '旧网深井', base: 21, need: 8, foes: ['drone', 'hound', 'gun'], boss: ['warden', '守井者'], sub: '废弃机房，旧时代的数据还在漏水' },
-  tower: { name: '天穹塔', base: 30, need: 9, foes: ['guard', 'drone', 'guard'], boss: ['shen', '沈砚'], sub: '天穹生命总部，白得没有影子' },
-  core: { name: '忆海', base: 40, need: 10, foes: ['guard', 'drone', 'thug'], boss: ['sky', '天听'], sub: '全城典当掉的记忆都沉在这里' }
-};
-const ZK = Object.keys(ZONES);
-const FN = { thug: '清道夫', gun: '走私枪手', drone: '巡逻蜂', hound: '铁獒', guard: '天穹卫士' };
-const FS = { thug: [1, 1], gun: [.8, 1.25], drone: [.65, 1.1], hound: [1.35, 1.15], guard: [1.5, 1.05] };
-const CREW = {
-  qin: { name: '老秦', after: 0, base: 40, pw: 3, sk: '战斗中每秒恢复 1% 生命', job: '面档老板' },
-  tie: { name: '铁算盘', after: 1, base: 220, pw: 7, sk: '赏金 +20%', job: '军火贩子' },
-  bai: { name: '白鸢', after: 1, base: 700, pw: 14, sk: '生命 +25%', job: '地下医生' },
-  mian: { name: '眠', after: 2, base: 3000, pw: 38, sk: '技能冷却 -15%', job: '夜店歌手' },
-  gui: { name: '灰鸽', after: 3, base: 16000, pw: 110, sk: '掉落率 +40%', job: '隐居黑客' },
-  hong: { name: '红姐', after: 4, base: 90000, pw: 330, sk: '攻击 +25%', job: '中间人' }
-};
-const PERK = { free: { name: '归还', d: '经验 +30%' }, guard: { name: '守夜', d: '生命 +30%' }, deal: { name: '交易', d: '赏金 +30%' } };
+// 借忆之城：文字网游规则（不涉及画面，可单独测试）。时间一律用毫秒时间戳
+if (typeof module != 'undefined') require('./catalog.js');
+const MIN = 60e3, HR = 3600e3;
 const COATS = ['#e6c229', '#e2553f', '#49b8c6', '#e8eeea', '#d8688f', '#5d9a5a'];
+const ST = { str: '力量', def: '防御', spd: '速度', dex: '敏捷' };
+const ORIGIN = { shot: { name: '跑腿人', d: '速度和敏捷起步更高', st: { spd: 8, dex: 6 } }, blade: { name: '拆解工', d: '力量和防御起步更高', st: { str: 8, def: 6 } }, hack: { name: '掉线黑客', d: '犯罪成功率 +4%，自带 2 枚芯片', st: {} } };
+const ITEMS = {
+  drink: { n: '蓝电能量饮', d: '精力 +25', p: 400, cd: 90 }, candy: { n: '合成跳跳糖', d: '心情 +60', p: 150, cd: 30 }, med: { n: '医疗喷雾', d: '生命 +40%，住院缩短 20 分钟', p: 250 }, key: { n: '万能解码钥', d: '立刻离开拘留所', p: 900 },
+  scrap: { n: '义体零件', d: '改造材料', p: 60 }, chip: { n: '走私芯片', d: '改造材料', p: 320 }, nerve: { n: '神经丝', d: '改造材料', p: 900 }, mem: { n: '记忆碎片', d: '主线与高阶改造材料', p: 2600 }
+};
+for (const [k, c] of Object.entries(CITY)) if (c.it) ITEMS['t_' + k] = { n: c.it, d: `${c.n}特产，带回临渊卖`, trade: k };
+for (const i of Object.values(ITEMS)) i.v ||= (i.p || 0);
+Object.assign(ITEMS, GEARS, FOODS, MATS, CURIOS);
+const total_ = [GEARS, FOODS, CURIOS].reduce((a, o) => a + Object.keys(o).length, 0) + Object.keys(CITY).length - 1 + 8;
+const CRIMES = [
+  { n: '翻回收站', c: 2, need: 0, pay: 45, it: 'scrap', ip: .5, jail: 0, ok: ['你翻出一只还在转的旧马达。', '一袋没拆封的假指甲，有人会买。'], no: ['里面只有另一个人，他先来的。'], bad: ['玻璃划开了手掌。'] },
+  { n: '扒地铁乘客', c: 3, need: 12, pay: 90, it: 'candy', ip: .15, jail: 6, ok: ['车门关上的一秒，钱包换了主人。', '他在打盹，你比报站声还轻。'], no: ['口袋里只有一张写着“别偷了”的纸条。'], bad: ['对方的义手反扣住了你。'] },
+  { n: '倒卖盗版记忆', c: 4, need: 35, pay: 170, it: 'chip', ip: .15, jail: 8, ok: ['客人含着泪付了钱，他以为那是自己的童年。', '三份“海边日落”全部卖空。'], no: ['记忆盘放到一半开始播广告。'], bad: ['买家亮出了版权稽查证。'] },
+  { n: '黑进贩卖机', c: 5, need: 80, pay: 260, it: 'drink', ip: .25, jail: 10, ok: ['贩卖机向你道歉，然后吐光了零钱。', '一整排机器同时亮灯，像在鼓掌。'], no: ['它把你加入了会员。'], bad: ['机器放声大喊你的名字。'] },
+  { n: '劫下配送无人机', c: 7, need: 160, pay: 420, it: 'chip', ip: .4, jail: 14, ok: ['它乖乖落在天台，货箱还是热的。', '你改了它的家，现在它住在你这儿。'], no: ['里面是一盆多肉，你留下了它。'], bad: ['无人机把你的位置发给了全城。'] },
+  { n: '搬空冷链柜', c: 9, need: 300, pay: 750, it: 'nerve', ip: .35, jail: 20, ok: ['柜门结着霜，你在巡逻车转弯前离开。', '船长数错了一箱，你没有提醒他。'], no: ['整柜都是冻鱼，真的鱼。'], bad: ['冷库的门从外面锁上了。'] },
+  { n: '清空讨债公司账本', c: 11, need: 520, pay: 1300, it: 'chip', ip: .6, jail: 28, ok: ['三百个人今晚会睡个好觉，你也赚了一笔。', '债务归零，提成归你。'], no: ['备份的备份还有一份备份。'], bad: ['催债程序反过来开始催你。'] },
+  { n: '伪造天穹工牌', c: 13, need: 850, pay: 2300, it: 'nerve', ip: .5, jail: 35, ok: ['闸机向你问好，叫的是别人的名字。', '你用假身份领了一份真工资。'], no: ['照片被识别成一只猫。'], bad: ['工牌的主人就排在你后面。'] },
+  { n: '夜盗记忆库', c: 16, need: 1300, pay: 4200, it: 'mem', ip: .5, jail: 50, ok: ['你拿走一排抽屉，每一格都在低声说话。', '警报响之前，你已经在喝汤了。'], no: ['所有抽屉都贴着“已赎回”。'], bad: ['一段别人的恐惧钻进了你的接口。'] },
+  { n: '让天听眨一次眼', c: 20, need: 2000, pay: 8000, it: 'mem', ip: .9, jail: 70, ok: ['全城的摄像头黑了七秒。那七秒全是你的。', '它看见了你，然后把头转开了。'], no: ['它没有眨眼，它在等你先眨。'], bad: ['每一块屏幕上都是你的脸。'] }
+];
+const GYMS = [['后巷沙袋', 1, 0], ['码头货柜馆', 1.5, 500], ['夜市拳台', 2.2, 2500], ['深井失重舱', 3.2, 9000], ['天穹理疗部', 4.6, 25000]];   // 名称、倍率、累计精力
+const HOUSES = [['胶囊舱', 100, 0], ['隔间公寓', 200, 4000], ['带窗的旧屋', 350, 35000], ['复式工坊', 600, 250000], ['云层公寓', 1000, 1800000]];
+const JOBS = { clinic: { n: '白鸢诊所', who: 'bai', pay: 60, d: '住院时间 -25%' }, shop: { n: '铁算盘五金', who: 'tie', pay: 70, d: '黑市买价 -10%' }, club: { n: '蜃楼夜场', who: 'mian', pay: 55, d: '心情上限 +50' }, data: { n: '灰鸽数据行', who: 'gui', pay: 65, d: '犯罪成功率 +4%' } };
+const RANK = [['学徒', 1, 0], ['熟手', 1.8, 8], ['主管', 3.5, 40], ['合伙人', 7, 120], ['招牌', 14, 300]];
+const EDU = {
+  e1: { n: '街头生存课', h: 1, p: 200, d: '犯罪成功率 +5%' }, e2: { n: '肌肉记忆', h: 2, p: 800, d: '训练效果 +10%' }, e3: { n: '账本与人情', h: 4, p: 2500, d: '工资 +25%' }, e4: { n: '呼吸法', h: 6, p: 6000, d: '胆量上限 +5' },
+  e5: { n: '急救', h: 8, p: 12000, d: '住院时间 -30%' }, e6: { n: '报关学', h: 12, p: 30000, d: '出行货位 +6，路程 -20%' }, e7: { n: '代谢重写', h: 18, p: 90000, d: '精力上限 +25' }, e8: { n: '近身格斗', h: 24, p: 250000, d: '四项战斗属性 +10%' }
+};
+const TRIP = Object.fromEntries(Object.entries(CITY).filter(([, c]) => c.m));
+const IMP = { arm: { n: '液压手臂', s: 'str', d: m => `力量 +${m * 8}%` }, skin: { n: '石墨真皮', s: 'def', d: m => `防御 +${m * 8}%` }, spine: { n: '加速脊索', s: 'spd', d: m => `速度 +${m * 8}%` }, eye: { n: '夜枭义眼', s: 'dex', d: m => `敏捷 +${m * 8}%` }, port: { n: '深潜接口', d: m => `犯罪成功率 +${m * 2}%` }, heart: { n: '不眠泵', d: m => `精力恢复 +${m * 8}%` } };
+const STOCK = { sky: ['天穹生命', 820, .05], sea: ['沉塘航运', 140, .08], noo: ['老秦面业', 36, .04], mem: ['借忆典当', 260, .13], cat: ['招财义猫', 12, .22] };
+const NPC = [
+  ['n1', '捡瓶子的阿丁', 'ge', 2, [7, 6, 7, 6], 80], ['n2', '收数人阿彪', 'debt', 4, [16, 14, 13, 12], 220], ['n3', '双头铁獒主人', 'tie', 7, [40, 34, 30, 28], 600], ['n4', '石头', 'door', 10, [95, 110, 55, 50], 1500], ['n5', '霓虹飞贼', 'mian', 13, [130, 120, 210, 220], 3200],
+  ['n6', '守井人', 'gui', 16, [360, 420, 300, 320], 7000], ['n7', '天穹卫队长', 'debt', 20, [900, 950, 760, 700], 15000], ['n8', '沈砚', 'shen', 25, [1150, 1050, 1250, 1150], 40000], ['n9', '天听的影子', 'sky', 32, [5200, 5200, 5200, 5200], 110000]
+].map(([key, n, who, l, s, c]) => ({ key, n, who, l, st: s, c, npc: 1 }));
+for (const k in BOSS) { const [n, who, l] = BOSS[k], v = Math.round(5 * Math.pow(1.235, l)); NPC.push({ key: 'b_' + k, n, who, l, st: [v, v, v, v], c: Math.round(v * 40), npc: 1, city: k }); }
+const HOMEMAX = [100, 200, 350, 600, 1000];
+const STORYQ = [
+  { n: '赎回当票', d: '从典当铺手里拿回属于你的那张票。', req: [['cash', 500], ['lvl', 2]], pay: 600 }, { n: '冷链柜 0417', d: '在船离港前打开那只柜子。', req: [['chip', 4], ['tot', 80]], pay: 2500 }, { n: '蜃楼的最里桌', d: '石头守着门，灰鸽坐在里面。', req: [['beat', 'n4']], pay: 8000 },
+  { n: '井底的合同', d: '下到最深处，找出你签过的字。', req: [['port', 1], ['cx', 520]], pay: 30000 }, { n: '塔顶的门', d: '走到沈砚面前，让他把话说完。', req: [['beat', 'n8'], ['lvl', 15]], pay: 120000 }, { n: '沉入忆海', d: '去见天听，也去见她。', req: [['mem', 25], ['tot', 8000]], pay: 500000 }
+];
+const PERK = { free: { name: '归还', d: '训练效果 +20%' }, guard: { name: '守夜', d: '犯罪成功率 +6%' }, deal: { name: '交易', d: '犯罪与工资收入 +30%' } };
 
-function fmt(n) { if (n < 1000) return String(Math.floor(n)); if (n < 1e4) return Math.floor(n).toLocaleString('en-US'); const u = ['', '万', '亿', '兆', '京', '垓', '秭']; let i = 0; while (n >= 1e4 && i < u.length - 1) { n /= 1e4; i++; } return (n < 100 ? n.toFixed(1) : Math.floor(n)) + u[i]; }
-const xpNeed = l => 25 * Math.pow(1.19, l - 1) * (1 + l * .2);
-function newState(name, job, col) {
-  return { v: 2, name, job, col, lvl: 1, xp: 0, cash: 0, chip: 0, echo: 0, rb: 0, up: { atk: 0, hp: 0, spd: 0, crit: 0, luck: 0 }, gear: {}, bag: [], crew: {}, zone: 'street', heat: {}, best: {}, wave: 1, push: true, autoSk: true, story: 0, perk: null, rate: { c: 0, x: 0 }, last: Date.now(), kills: 0, bosses: 0, topD: 0, duel: 0, seen: [], q: [], gid: 1, boss: { e: 0, n: 0, p: 0, got: 0 }, mute: false };
+function fmt(n) { if (n < 0) return '-' + fmt(-n); if (n < 1e5) return Math.floor(n).toLocaleString('en-US'); const u = ['', '万', '亿', '兆', '京']; let i = 0; while (n >= 1e4 && i < 4) { n /= 1e4; i++; } return (n < 100 ? n.toFixed(1) : Math.floor(n)) + u[i]; }
+const dur = ms => { const m = Math.ceil(Math.max(0, ms) / MIN); return m < 60 ? `${m} 分钟` : `${Math.floor(m / 60)} 小时${m % 60 ? ` ${m % 60} 分` : ''}`; };
+function newState(name, job, col, now = Date.now()) {
+  const s = { v: 3, name, job, col, born: now, lvl: 1, xp: 0, cash: 300, bank: 0, st: { str: 10, def: 10, spd: 10, dex: 10 }, e: 100, n: 15, h: 100, life: 100, t: now, inv: { drink: 1, med: 2 }, eq: {}, dex: [], mus: {}, fam: {}, req: {}, at: null, cd: {}, cx: 0, cs: {}, ge: 0, gym: 0, house: 0, imp: {}, hosp: 0, hospWhy: '', jail: 0, trip: null, job2: null, jt: 0, jh: {}, edu: [], course: null, stock: {}, story: 0, told: -1, perk: null, beat: {}, hitT: {}, fac: '', resp: 0, sp: '', pal: [], acts: [], seen: [], list: [], log: [], q: [], evt: now + 2 * MIN, raid: { e: 0, n: 0, p: 0, got: 0 }, won: 0, lost: 0, crimes: 0, mute: true };
+  for (const k in ORIGIN[job].st) s.st[k] += ORIGIN[job].st[k]; if (job == 'hack') s.inv.chip = 2; return s;
 }
-const gsum = (S, k) => Object.values(S.gear).reduce((n, g) => n + (g.s == k ? g.v : 0) + (g.a && g.a[0] == k ? g.a[1] : 0), 0);
-const crewDps = (S, id) => S.crew[id] ? CREW[id].pw * S.crew[id] * Math.pow(2, Math.floor(S.crew[id] / 10)) : 0;
-const crewCost = (S, id) => CREW[id].base * Math.pow(1.13, S.crew[id] || 0);
-const upCost = (S, k) => UPS[k].base * Math.pow(UPS[k].g, S.up[k]);
-function stats(S, party = 0) {
-  const J = JOBS[S.job], lv = 1 + (S.lvl - 1) * .03, ec = 1 + S.echo * .04, P = S.perk, C = S.crew;
-  const atk = upVal(S.up.atk, 8, 4) * J.atk * lv * ec * (1 + gsum(S, 'atk') / 100) * (C.hong ? 1.25 : 1) * (1 + party * .08);
-  const hp = upVal(S.up.hp, 70, 26) * J.hp * lv * ec * (1 + gsum(S, 'hp') / 100) * (C.bai ? 1.25 : 1) * (P == 'guard' ? 1.3 : 1);
-  const spd = J.spd * (1 + S.up.spd * .04), critd = 1.6 + S.up.crit * .08 + gsum(S, 'critd') / 100;
-  let crew = 0; for (const k in C) crew += crewDps(S, k); crew *= lv * ec * (1 + party * .08);
-  const cash = (1 + S.up.luck * .06) * (1 + gsum(S, 'cash') / 100) * ec * (C.tie ? 1.2 : 1) * (P == 'deal' ? 1.3 : 1);
-  const dps = atk * spd * (1 + J.crit / 100 * (critd - 1)) + crew;
-  return { atk, hp, spd, crit: J.crit, critd, crew, cash, xp: ec * (P == 'free' ? 1.3 : 1), dps, power: Math.round(dps * 2 + hp * .5), cdr: C.mian ? .85 : 1, drop: C.gui ? 1.4 : 1 };
+function migrate(d) { if (d?.v == 3) { const n = newState(d.name, d.job, d.col); const r = { ...n, ...d }; for (const k in r.inv) if (!ITEMS[k]) delete r.inv[k]; for (const k in r.eq) if (!GEARS[r.eq[k]]) delete r.eq[k]; return r; } if (d?.v == 2) { const s = newState(d.name, ORIGIN[d.job] ? d.job : 'blade', d.col); s.cash += 500 + Math.min(100, d.lvl | 0) * 30; s.old = 1; return s; } return null; }
+const has = (S, e) => S.edu.includes(e), inv = (S, k) => S.inv[k] || 0, impLv = (S, k) => S.imp[k] || 0;
+function give(S, k, n = 1) { S.inv[k] = inv(S, k) + n; if (S.inv[k] <= 0) delete S.inv[k]; else if (n > 0 && !S.dex.includes(k)) S.dex.push(k); }
+const humanity = S => Math.max(0, 100 - Object.values(S.imp).reduce((a, b) => a + b, 0) * 5);
+const maxE = S => 100 + (has(S, 'e7') ? 25 : 0), maxN = S => Math.min(60, 15 + Math.floor(S.cx / 60)) + (has(S, 'e4') ? 5 : 0), maxL = S => 90 + S.lvl * 10;
+const maxH = S => Math.round((HOMEMAX[S.house] + (S.job2 == 'club' ? 50 : 0) + (S.sp ? 25 : 0)) * (.4 + .6 * humanity(S) / 100));
+const need = l => Math.round(30 * Math.pow(l, 1.75)), total = S => S.st.str + S.st.def + S.st.spd + S.st.dex;
+const REG = { e: 5 * MIN / 5, n: 2 * MIN, h: 2 * MIN, life: 20e3 };   // 每点恢复所需毫秒
+function sync(S, now) {   // 恢复四条状态，结算到期的事
+  const dt = Math.max(0, now - S.t); S.t = now; const add = (k, mx, r) => { if (S[k] < mx) S[k] = Math.min(mx, S[k] + dt / r); };
+  add('e', maxE(S), REG.e / (1 + impLv(S, 'heart') * .08)); add('n', maxN(S), REG.n); add('life', maxL(S), REG.life * 100 / maxL(S)); if (S.h < maxH(S)) add('h', maxH(S), REG.h * 100 / maxH(S)); else if (S.h > maxH(S)) S.h = Math.max(maxH(S), S.h - dt / 20e3);
+  const ev = []; if (S.course && now >= S.course.t) { S.edu.push(S.course.k); ev.push(`课程结业：${EDU[S.course.k].n}，${EDU[S.course.k].d}`); S.course = null; }
+  if (S.trip && !S.trip.at && now >= S.trip.t) { if (S.trip.back) { ev.push('你回到了临渊市。'); S.trip = null; } else { S.trip.at = 1; ev.push(`抵达${TRIP[S.trip.k].n}。`); } }
+  for (const m of ev) log(S, m, now); return ev;
 }
-const curHeat = S => S.heat[S.zone] || 1;
-const D = S => ZONES[S.zone].base + curHeat(S) - 1;
-const unlocked = (S, z) => S.story >= ZK.indexOf(z);
+function log(S, m, t = Date.now()) { S.log.unshift([t, m]); S.log.length = Math.min(S.log.length, 60); }
+function gainXp(S, x) { S.xp += x; let u = 0; while (S.xp >= need(S.lvl)) { S.xp -= need(S.lvl); S.lvl++; u++; } if (u) { S.e = Math.max(S.e, maxE(S)); S.n = Math.max(S.n, maxN(S)); S.life = maxL(S); log(S, `升到 ${S.lvl} 级，精力和胆量已回满。`); } return u; }
+function stop(S, now, o = {}) { if (S.hosp > now) return `你在住院，还要 ${dur(S.hosp - now)}`; if (S.jail > now) return `你在拘留所，还要 ${dur(S.jail - now)}`; if (S.trip && !o.trip) return S.trip.at && o.away ? '' : '你不在临渊市'; return ''; }
+const hospF = S => (has(S, 'e5') ? .7 : 1) * (S.job2 == 'clinic' ? .75 : 1);
+function hosp(S, now, min, why) { S.hosp = Math.max(S.hosp, now) + min * MIN * hospF(S); S.hospWhy = why; S.life = Math.max(1, Math.min(S.life, maxL(S) * .2)); }
+const gearSum = (S, f) => Object.values(S.eq).reduce((a, id) => a + (GEARS[id] ? f(GEARS[id]) : 0), 0);
+const arOf = S => 1 + gearSum(S, g => g.ar || 0), musBonus = S => Object.values(S.mus).reduce((a, b) => a + b, 0);
+const eff = S => Object.keys(ST).map((k, si) => { const i = Object.keys(IMP).find(q => IMP[q].s == k); return Math.round(S.st[k] * (1 + impLv(S, i) * .08) * (has(S, 'e8') ? 1.1 : 1) * (1 + musBonus(S) / 100 + gearSum(S, g => g.mk == si ? g.g + 1 : g.mk == 5 ? (g.g + 1) / 2 : 0) / 100)); });
 
-function rollGear(S, d, luck = 0) {
-  const ks = Object.keys(SLOT), slot = ks[Math.random() * 4 | 0]; let r = Math.random() * 100, q = 0;
-  const w = RAR.map((x, i) => i ? x.w * (1 + luck) : x.w), T = w.reduce((a, b) => a + b); r = Math.random() * T; while (r > w[q]) { r -= w[q]; q++; }
-  const v = Math.round((6 + d * 1.8) * RAR[q].m * (.85 + Math.random() * .3)), g = { id: S.gid++, slot, q, lv: d + 1, s: SLOT[slot].s, v, n: SLOT[slot].k[Math.min(5, Math.random() * (1 + d / 7) | 0)] };
-  if (q > 1) { const o = Object.keys(SNAME).filter(k => k != g.s); g.a = [o[Math.random() * 3 | 0], Math.round(v * .5)]; } return g;
+function crimeChance(S, i) { const s = S.cs[i] || 0; return Math.min(96, Math.round(66 - i * 4.5 + s * .5 + (S.job == 'hack' ? 4 : 0) + (has(S, 'e1') ? 5 : 0) + impLv(S, 'port') * 2 + (S.job2 == 'data' ? 4 : 0) + (S.perk == 'guard' ? 6 : 0) + gearSum(S, g => g.mk == 4 ? (g.g + 1) * .5 : 0))); }
+const pick = a => a[Math.random() * a.length | 0];
+function crime(S, i, now) {
+  const c = CRIMES[i], b = stop(S, now); if (b) return { err: b }; if (S.cx < c.need) return { err: '经验不够' }; if (S.n < c.c) return { err: '胆量不够' }; S.n -= c.c; S.crimes++; const s = S.cs[i] || 0, p = crimeChance(S, i); S.cs[i] = Math.min(100, s + 2 / (1 + s / 25));
+  if (Math.random() * 100 < p) { const cash = Math.round(c.pay * (.6 + Math.random() * .8) * (S.perk == 'deal' ? 1.3 : 1)), r = { ok: 1, t: pick(c.ok), cash }; S.cash += cash; S.cx += c.c; if (Math.random() < c.ip) { r.it = c.it; give(S, c.it); } if (Math.random() < .5) { r.m = randMat(null, i / 2); give(S, r.m); } r.up = gainXp(S, c.c * (2 + i * .5)); return r; }
+  S.cx += c.c * .2; gainXp(S, c.c * .5); if (Math.random() < .62) return { t: pick(c.no) };
+  const r = { bad: 1, t: pick(c.bad) }; if (c.jail && Math.random() < .6) { S.jail = now + c.jail * MIN; r.jail = c.jail; log(S, `${c.n}失手，被拘留 ${c.jail} 分钟。`); } else { const m = Math.round(4 + i * 3); hosp(S, now, m, c.n + '时受伤'); r.hosp = m; log(S, `${c.n}失手，送医 ${m} 分钟。`); } return r;
 }
-const gscore = g => g ? g.v + (g.a ? g.a[1] : 0) : 0;
-const scrap = g => Math.ceil((1 + g.lv * .3) * RAR[g.q].m);
-function addGear(S, g) { S.bag.push(g); if (S.bag.length > 40) { S.bag.sort((a, b) => gscore(b) - gscore(a)); S.chip += scrap(S.bag.pop()); } }
-function equip(S, id) { const i = S.bag.findIndex(g => g.id == id); if (i < 0) return; const g = S.bag[i], o = S.gear[g.slot]; S.bag.splice(i, 1); if (o) S.bag.push(o); S.gear[g.slot] = g; }
-function autoGear(S) { let n = 0; for (const k in SLOT) { const b = S.bag.filter(g => g.slot == k).sort((a, b) => gscore(b) - gscore(a))[0]; if (b && gscore(b) > gscore(S.gear[k])) { equip(S, b.id); n++; } } return n; }
-const forgeCost = g => Math.ceil((4 + g.lv * .6) * RAR[g.q].m * Math.pow(1.35, g.f || 0));
-function forge(S, k) { const g = S.gear[k]; if (!g || (g.f || 0) >= 10 || S.chip < forgeCost(g)) return false; S.chip -= forgeCost(g); g.f = (g.f || 0) + 1; g.v = Math.round(g.v * 1.1 + 1); return true; }
-function buy(S, k, many) { let n = 0; while (n < many && S.up[k] < (UPS[k].max || 1e9) && S.cash >= upCost(S, k)) { S.cash -= upCost(S, k); S.up[k]++; n++; } return n; }
-function hire(S, id, many) { let n = 0; while (n < many && S.cash >= crewCost(S, id)) { S.cash -= crewCost(S, id); S.crew[id] = (S.crew[id] || 0) + 1; n++; } return n; }
-function gainXp(S, x) { S.xp += x; let u = 0; while (S.xp >= xpNeed(S.lvl)) { S.xp -= xpNeed(S.lvl); S.lvl++; u++; } return u; }
-const echoGain = S => S.story >= 4 ? Math.floor(Math.pow(Math.max(0, S.topD - 14) / 4, 1.6)) : 0;
-function rebirth(S) { const n = newState(S.name, S.job, S.col); Object.assign(n, { echo: S.echo + echoGain(S), rb: S.rb + 1, perk: S.perk, kills: S.kills, bosses: S.bosses, duel: S.duel, seen: S.seen, best: S.best, boss: S.boss, mute: S.mute, story: 0, told: Math.max(S.told || 0, S.story), gid: S.gid, chip: S.chip, id: S.id }); return n; }
+function escape(S, now) { if (S.jail <= now) return; if (S.n < 5) return { err: '胆量不够' }; S.n -= 5; if (Math.random() < .4) { S.jail = 0; return { ok: 1, t: '你跟着清洁机器人走出了大门。' }; } S.jail += 5 * MIN; return { t: '通风管比看上去窄。拘留延长 5 分钟。' }; }
+const bail = (S, now) => Math.ceil((S.jail - now) / MIN) * (30 + S.lvl * 12);
+const gymOk = (S, i) => S.ge >= GYMS[i][2];
+function train(S, k, times, now) {
+  const b = stop(S, now); if (b) return { err: b }; let n = 0, g = 0; const m = GYMS[S.gym][1] * (has(S, 'e2') ? 1.1 : 1) * (S.perk == 'free' ? 1.2 : 1) * (S.fb || 1);
+  while (n < times && S.e >= 10) { S.e -= 10; S.ge += 10; const v = m * .55 * (1 + S.h / 250) * (1 + Math.min(S.st[k], 4000) / 900) * (.92 + Math.random() * .16); S.st[k] += v; g += v; S.h = Math.max(0, S.h - 5); n++; } if (!n) return { err: '精力不够' }; gainXp(S, n * 1.5); return { ok: 1, n, g };
+}
+// 袭击：结果用文字逐回合记录。对手 {n, l, st:[力,防,速,敏], wp, ar}
+const HITS = ['一记直拳', '扫腿', '肘击', '贴身短打', '借墙反踢'], MISS = ['擦着衣角过去', '打在了霓虹灯牌上', '落进了积水里', '被侧身让开'];
+function fight(S, T) {
+  const me = { n: S.name, st: eff(S), life: S.life, wp: GEARS[S.eq.wp]?.wp || 1, ar: arOf(S), w: GEARS[S.eq.wp]?.n }, he = { n: T.n, st: T.st, life: 90 + T.l * 10, wp: ITEMS[T.wp]?.wp || (T.npc ? 1 + T.l * .03 : 1), ar: T.ar || (T.npc ? 1 + T.l * .025 : 1), w: ITEMS[T.wp]?.n || 0 }, lines = [], mx = he.life, st0 = S.life; let win = 0;
+  const go = (a, b, mine) => { const q = a.st[2] / (a.st[2] + b.st[3]), hit = Math.max(.12, Math.min(.95, q * 1.5 - .1)); if (Math.random() > hit) return lines.push([mine, `${a.n}的攻击${pick(MISS)}。`]); const r = a.st[0] / (a.st[0] + b.st[1] * b.ar), v = Math.max(1, Math.round(38 * r * r * a.wp * (.8 + Math.random() * .4) * (Math.random() < .1 ? 1.8 : 1))); b.life = Math.max(0, b.life - v); lines.push([mine, `${a.n}用${a.w || pick(HITS)}命中，造成 ${v} 点伤害。`]); };
+  let first = me.st[2] >= he.st[2]; for (let r = 0; r < 25; r++) { go(first ? me : he, first ? he : me, first); if (me.life <= 0 || he.life <= 0) break; go(first ? he : me, first ? me : he, !first); if (me.life <= 0 || he.life <= 0) break; } win = he.life <= 0 ? 1 : me.life <= 0 ? -1 : 0; S.life = Math.max(1, me.life); return { lines, win, left: he.life / mx, lost: st0 - S.life };
+}
+function attack(S, T, now) {
+  const b = T.city ? stop(S, now, { away: 1 }) || (S.trip?.k != T.city && '对方不在这座城市') : stop(S, now); if (b) return { err: b }; if (S.e < 25) return { err: '需要 25 点精力' }; if ((S.hitT[T.key] || 0) > now) return { err: `对方还在养伤，${dur(S.hitT[T.key] - now)}后再来` }; if (S.life < maxL(S) * .25) return { err: '生命太低，先恢复一下' };
+  S.e -= 25; const r = fight(S, T); if (r.win > 0) { S.won++; S.beat[T.key] = (S.beat[T.key] || 0) + 1; r.resp = Math.max(1, Math.round(T.l / Math.max(3, S.lvl) * 4)); S.resp += r.resp; S.hitT[T.key] = now + (T.npc ? 20 : 60) * MIN; gainXp(S, 8 + T.l * 5); } else if (r.win < 0) { S.lost++; hosp(S, now, 12 + Math.min(30, T.l), `袭击${T.n}失败`); log(S, `你袭击${T.n}，被打进了医院。`); } return r;
+}
+function spoil(S, T, way) { if (way == 'mug') { const c = Math.round(T.npc ? T.c * (.7 + Math.random() * .6) : Math.min(T.c * .05, 2000 * S.lvl)); S.cash += c; return { cash: c, t: `你从${T.n}身上拿走 ${fmt(c)} 信用点。` }; } if (way == 'hosp') { S.resp += 2; return { t: `你把${T.n}送进了医院，声望额外 +2。` }; } gainXp(S, 6 + T.l * 3); return { t: `你转身离开，${T.n}记住了你的背影，经验额外 +${6 + T.l * 3}。` }; }
 
-// ---------- 实时战斗 ----------
-function newRun(S) { return { ph: 'walk', t: 1, hp: stats(S).hp, foes: [], cd: 0, cds: [0, 0, 0], roar: 0, smoke: 0, worm: 0, fast: 0, acc: { c: 0, x: 0, t: 0 }, crewT: 0 }; }
-function spawn(S, F) {
-  const Z = ZONES[S.zone], d = D(S), hp = 40 * Math.pow(1.32, d), atk = 4 * Math.pow(1.27, d), boss = S.wave >= 10;
-  if (boss) F.foes = [{ art: Z.boss[0], name: Z.boss[1], boss: 1, k: 9, hp: hp * 9, atk: atk * 2.4, cd: 1.6, sp: 1.7 }];
-  else { const n = 1 + (Math.random() * Math.min(3, 1.6 + S.wave / 5) | 0); F.foes = Array.from({ length: n }, () => { const a = Z.foes[Math.random() * Z.foes.length | 0], f = FS[a]; return { art: a, name: FN[a], k: 1, hp: hp * f[0], atk: atk * f[1], cd: .6 + Math.random(), sp: 1.5 }; }); }
-  F.foes.forEach((e, i) => { e.max = e.hp; e.i = i; e.stun = 0; });
-}
-function duelRun(F, p) { F.foes = [{ art: 'player', name: p.n, look: p, duel: 1, k: 0, hp: p.hp * 4, max: p.hp * 4, atk: p.dps * .5, cd: 1, sp: 1, i: 0, stun: 0 }]; F.ph = 'fight'; F.duelT = 0; }
-function tick(S, F, dt, em, party = 0) {
-  const s = stats(S, party); F.acc.t += dt; for (const k of ['roar', 'smoke', 'worm', 'fast']) F[k] = Math.max(0, F[k] - dt);
-  for (let i = 0; i < 3; i++) F.cds[i] = Math.max(0, F.cds[i] - dt);
-  if (F.ph == 'dead') { F.t -= dt; if (F.t <= 0) { F.ph = 'walk'; F.t = 1; F.hp = s.hp; em('up'); } return; }
-  if (F.ph == 'walk') { F.hp = Math.min(s.hp, F.hp + s.hp * .12 * dt); F.t -= dt; if (F.t <= 0) { spawn(S, F); F.ph = 'fight'; em('spawn'); } return; }
-  const live = () => F.foes.filter(e => e.hp > 0), atk = s.atk * (F.roar ? 1.6 : 1);
-  const hit = (e, v, o = {}) => { if (!e || e.hp <= 0) return; const cr = !o.nc && Math.random() * 100 < s.crit; v *= (.9 + Math.random() * .2) * (cr ? s.critd : 1); e.hp -= v; em('hit', { e, v, cr, by: o.by }); if (e.hp <= 0) kill(e); };
-  const kill = e => {
-    e.hp = 0; em('die', { e }); if (e.duel) return; S.kills++; const d = D(S), c = 4 * Math.pow(1.17, d) * e.k * s.cash * (.85 + Math.random() * .3), x = 5 * Math.pow(1.13, d) * (e.boss ? 6 : 1) * s.xp;
-    S.cash += c; F.acc.c += c; F.acc.x += x; em('cash', { e, v: c }); const u = gainXp(S, x); if (u) { F.hp = stats(S, party).hp; em('level'); }
-    if (e.boss || Math.random() < .07 * s.drop) { const g = rollGear(S, d, e.boss ? 1.5 : 0); addGear(S, g); em('drop', { e, g }); }
-  };
-  const cast = i => {
-    const id = JOBS[S.job].sk[i]; if (F.cds[i] > 0 || !live().length) return false; F.cds[i] = SKILLS[id].cd * s.cdr * (F.manual ? 1 : 1.35); em('skill', { id });
-    const L = live(); if (id == 'slash') L.forEach(e => hit(e, atk * 5)); if (id == 'roar') F.roar = 6; if (id == 'serum') F.hp = Math.min(s.hp, F.hp + s.hp * .4); if (id == 'barrage') for (let n = 0; n < 8; n++) hit(live()[0], atk * .9); if (id == 'smoke') F.smoke = 5; if (id == 'exec') hit(L[0], atk * 9); if (id == 'surge') L.forEach(e => { hit(e, atk * 4); e.stun = 1.5; }); if (id == 'worm') F.worm = 8; if (id == 'freeze') L.forEach(e => e.stun = 4); return true;
-  };
-  if (F.want != null) { F.manual = 1; cast(F.want); F.manual = 0; F.want = null; }
-  if (S.autoSk) JOBS[S.job].sk.forEach((id, i) => { if (F.cds[i] <= 0 && (!SKILLS[id].heal || F.hp < s.hp * .55)) cast(i); });
-  F.cd -= dt * (F.fast ? 1.35 : 1); if (F.cd <= 0) { F.cd = 1 / s.spd; const L = live(); if (L[0]) { em('shot', { e: L[0] }); hit(L[0], atk); if (L[1] && JOBS[S.job].splash) hit(L[1], atk * JOBS[S.job].splash); } }
-  F.crewT -= dt; if (F.crewT <= 0) { F.crewT = .8; const L = live(); if (s.crew && L[0] && !L[0].duel) { em('crew', { e: L[0] }); hit(L[0], s.crew * .8, { nc: 1, by: 'crew' }); } if (S.crew.qin) F.hp = Math.min(s.hp, F.hp + s.hp * .008); if (F.worm) live().forEach(e => hit(e, atk * .8, { nc: 1, by: 'worm' })); }
-  for (const e of live()) { if (e.stun > 0) { e.stun -= dt; continue; } e.cd -= dt; if (e.cd <= 0) { e.cd = e.sp; em('foe', { e }); if (F.smoke) { em('miss'); continue; } const v = e.atk * (.85 + Math.random() * .3); F.hp -= v; em('hurt', { v }); if (F.hp <= 0) break; } }
-  if (F.foes[0]?.duel) { F.duelT += dt; const w = !live().length, l = F.hp <= 0 || F.duelT > 40; if (w || l) { F.ph = 'walk'; F.t = 1.2; F.hp = s.hp; if (w) S.duel += 3; else S.duel = Math.max(0, S.duel - 1); em('duel', { win: w, name: F.foes[0].name }); F.foes = []; } return; }
-  if (F.hp <= 0) { F.hp = 0; F.ph = 'dead'; F.t = 2.5; F.foes = []; S.wave = 1; if (curHeat(S) > 1) S.heat[S.zone] = curHeat(S) - 1; S.push = false; em('dead'); return; }
-  if (!live().length) {
-    F.ph = 'walk'; F.t = .9;
-    if (S.wave >= 10) { const h = curHeat(S), Z = ZONES[S.zone]; S.wave = 1; S.bosses++; S.best[S.zone] = Math.max(S.best[S.zone] || 0, h); S.topD = Math.max(S.topD, D(S)); const st = h >= Z.need && S.story == ZK.indexOf(S.zone); if (S.push) S.heat[S.zone] = h + 1; em('clear', { h }); if (st) { S.story++; em('story', { n: S.story }); } }
-    else S.wave++;
-  }
-  if (F.acc.t > 40) { const q = F.acc, m = (a, b) => a ? a * .5 + b * .5 : b; S.rate = { c: m(S.rate.c, q.c / q.t), x: m(S.rate.x, q.x / q.t) }; F.acc = { c: 0, x: 0, t: 0 }; }
-}
-function offline(S, now) {
-  const sec = Math.min(12 * 3600, Math.max(0, (now - S.last) / 1000)); S.last = now; if (sec < 60) return null;
-  const r = { sec, c: S.rate.c * sec * .6, x: S.rate.x * sec * .6, g: 0, up: 0 }; S.cash += r.c; r.up = gainXp(S, r.x); r.g = Math.min(12, Math.floor(sec / 900)); for (let i = 0; i < r.g; i++) addGear(S, rollGear(S, D(S))); return r;
-}
-if (typeof module != 'undefined') module.exports = { JOBS, UPS, CREW, ZONES, ZK, SLOT, fmt, newState, stats, unlocked, buy, hire, upCost, crewCost, autoGear, forge, forgeCost, newRun, tick, offline, D, curHeat, echoGain, rebirth, xpNeed };
+const rankOf = S => { const h = S.jh[S.job2] || 0; let r = 0; while (RANK[r + 1] && h >= RANK[r + 1][2]) r++; return r; };
+const wage = S => S.job2 ? JOBS[S.job2].pay * RANK[rankOf(S)][1] * (has(S, 'e3') ? 1.25 : 1) * (S.perk == 'deal' ? 1.3 : 1) : 0;
+const worked = (S, now) => S.job2 ? Math.min(12, (now - S.jt) / HR) : 0;
+function payday(S, now) { const h = worked(S, now); if (h < .05) return 0; const c = Math.round(wage(S) * h); S.cash += c; S.jh[S.job2] = (S.jh[S.job2] || 0) + h; S.jt = now; return c; }
+const cap = S => 8 + (has(S, 'e6') ? 6 : 0), tripMs = (S, k) => TRIP[k].m * MIN * (has(S, 'e6') ? .8 : 1);
+const hash = n => { let x = Math.imul(n ^ 0x9E3779B9, 0x85EBCA6B); x ^= x >>> 13; x = Math.imul(x, 0xC2B2AE35); return ((x ^ x >>> 16) >>> 0) / 4294967296; };
+function price(k, now) { const [, b, v] = STOCK[k], i = Object.keys(STOCK).indexOf(k) + 1, t = now / HR, s = Math.floor(now / (10 * MIN)); return b * Math.exp(v * (Math.sin(t / 7 + i * 2) * 1.6 + Math.sin(t / 31 + i) * 2 + Math.sin(t / 2.3 + i * 5) * .7 + (hash(s * 7 + i * 1013) - .5) * 1.2)); }
+const sellAt = (k, now) => { const T = TRIP[ITEMS[k].trade]; return T ? Math.round(T.sell * (.8 + hash(Math.floor(now / (6 * HR)) * 31 + T.m) * .4)) : Math.round((ITEMS[k].v || 0) * (ITEMS[k].slot ? .3 : .5)); };
+const buyAt = (S, k) => Math.round((ITEMS[k].p || ITEMS[k].v) * (S.job2 == 'shop' ? .9 : 1));
+const impCost = (S, k) => { const m = impLv(S, k), o = { cash: Math.round(1500 * Math.pow(4.2, m)), scrap: 5 + m * 6, chip: 2 + m * 4 }; if (m) o.nerve = m * 3; if (m > 2) o.mem = (m - 2) * 4; return o; };
+const canImp = (S, k) => impLv(S, k) < 5 && Object.entries(impCost(S, k)).every(([i, n]) => i == 'cash' ? S.cash >= n : inv(S, i) >= n);
+function install(S, k) { if (!canImp(S, k)) return false; for (const [i, n] of Object.entries(impCost(S, k))) i == 'cash' ? S.cash -= n : give(S, i, -n); S.imp[k] = impLv(S, k) + 1; return true; }
+function useItem(S, k, now) { const I = ITEMS[k]; if (I.use) return eat(S, k, now); if (!inv(S, k)) return { err: '没有了' }; if (k == 'key') { if (S.jail <= now) return { err: '你没有被拘留' }; S.jail = 0; } else if (S.jail > now) return { err: '拘留所里不能用' }; if (I.cd && (S.cd[k] || 0) - now > I.cd * MIN * 2) return { err: `身体吃不消，${dur(S.cd[k] - now - I.cd * MIN * 2)}后再用` }; if (I.cd) S.cd[k] = Math.max(now, S.cd[k] || 0) + I.cd * MIN; if (k == 'drink') S.e = Math.min(maxE(S) * 1.5, S.e + 25); if (k == 'candy') S.h = Math.min(maxH(S) * 1.5 + 60, S.h + 60); if (k == 'med') { S.life = Math.min(maxL(S), S.life + maxL(S) * .4); if (S.hosp > now) S.hosp = Math.max(now, S.hosp - 20 * MIN); } give(S, k, -1); return { ok: 1, t: `${I.n}：${I.d}` }; }
+// 食物与药：同类共享冷却
+function eat(S, k, now) { const I = ITEMS[k], u = I.use, c = 'x' + u; if (!inv(S, k)) return { err: '没有了' }; if (S.jail > now) return { err: '拘留所里不能用' }; const w = { h: 20, e: 60, n: 60, l: 10 }[u] * MIN; if ((S.cd[c] || 0) - now > w * 2) return { err: `身体吃不消，${dur(S.cd[c] - now - w * 2)}后再用` }; S.cd[c] = Math.max(now, S.cd[c] || 0) + w; if (u == 'h') S.h = Math.min(maxH(S) * 1.5 + 60, S.h + I.x); if (u == 'e') S.e = Math.min(maxE(S) * 1.5, S.e + I.x); if (u == 'n') S.n = Math.min(maxN(S) * 1.5, S.n + I.x); if (u == 'l') { S.life = Math.min(maxL(S), S.life + maxL(S) * I.x / 100); if (S.hosp > now) S.hosp = Math.max(now, S.hosp - I.x / 2 * MIN); } give(S, k, -1); return { ok: 1, t: `${I.n}：${I.d}` }; }
+// 材料、探索、制造、博物馆
+const gradeAt = g => Math.max(0, Math.min(5, Math.floor(g) + (Math.random() < g % 1 ? 1 : 0) + (Math.random() < .12 ? 1 : 0) - (Math.random() < .35 ? 1 : 0)));
+const matId = (c, b, g) => `m${CK.indexOf(c)}_${b}_${g}`, randMat = (c, g) => matId(c || pick(CK), Math.random() * 12 | 0, gradeAt(g));
+const hereK = S => S.trip?.at ? S.trip.k : 'home';
+function explore(S, i, now) { const b = stop(S, now, { away: 1 }), k = hereK(S), C = CITY[k], a = C.a[i]; if (b) return { err: b }; if (S.e < 5) return { err: '精力不够' }; S.e -= 5; const r = { ok: 1, t: a[2], got: {} }, fr = famRank(S, k, i), n = 1 + (Math.random() * 3 | 0) + (Math.random() < fr * .3 ? 1 : 0), add = (id, q) => { give(S, id, q); r.got[id] = (r.got[id] || 0) + q; }; for (let q = 0; q < n; q++) add(randMat(a[1], C.g + Math.min(.8, S.lvl / 40) + fr * .15), 1); S.fam[k + i] = (S.fam[k + i] || 0) + 1; if (Math.random() < .1 + fr * .03) add(`c${Object.keys(CITY).indexOf(k)}_${Math.random() * 20 | 0}`, 1); if (Math.random() < .08) { const f = pick(Object.keys(FOODS).filter(x => FOODS[x].g <= C.g)); add(f, 1); } gainXp(S, 1 + C.g); return r; }
+const FAM = [['生面孔', 0], ['眼熟', 15], ['街坊', 50], ['自己人', 120]], famRank = (S, k, i) => { const f = S.fam[k + i] || 0; let r = 0; while (FAM[r + 1] && f >= FAM[r + 1][1]) r++; return r; };
+function reqOf(k, i, now) { const slot = Math.floor(now / (6 * HR)), ci = Object.keys(CITY).indexOf(k), h = hash(slot * 41 + ci * 211 + i * 17), g = CITY[k].g, n = 4 + (h * 5 | 0); return { slot, c: CITY[k].a[i][1], g, n, cash: Math.round(GP[g] * n * 1.6 + 120) }; }   // 街区委托，每 6 小时一换
+const reqDone = (S, k, i, now) => S.req[k + i] == reqOf(k, i, now).slot;
+function doReq(S, k, i, now) { const r = reqOf(k, i, now); if (hereK(S) != k || reqDone(S, k, i, now) || matSum(S, r.c, r.g) < r.n) return null; takeMat(S, r.c, r.g, r.n); S.req[k + i] = r.slot; S.cash += r.cash; S.fam[k + i] = (S.fam[k + i] || 0) + 6; const ci = Object.keys(CITY).indexOf(k), miss = CURIO.map((_, q) => `c${ci}_${q}`).filter(x => !S.dex.includes(x)); r.cur = miss.length && Math.random() < .5 ? pick(miss) : pick(Object.keys(FOODS).filter(x => FOODS[x].g <= r.g)); give(S, r.cur); gainXp(S, 10 + r.g * 12); return r; }
+const matList = (S, c, g) => Array.from({ length: 12 }, (_, b) => matId(c, b, g)).filter(id => inv(S, id));
+const matSum = (S, c, g) => matList(S, c, g).reduce((a, id) => a + inv(S, id), 0);
+function takeMat(S, c, g, n, keep) { for (const id of matList(S, c, g).sort((a, b) => inv(S, b) - inv(S, a))) { if (id == keep) continue; const q = Math.min(n, inv(S, id)); give(S, id, -q); n -= q; if (!n) return; } }
+function recipe(id) { const G = GEARS[id], k = [...WK, ...AK][G.ki]; return { main: matId(k[1], (G.mk * 2 + G.ki) % 12, G.g), mn: 1 + Math.ceil(G.g / 2), a: k[1], an: 3, b: k[2], bn: 3, g: G.g, cash: Math.round(G.v * .12), lv: GLV[G.g] }; }
+function canCraft(S, id) { const r = recipe(id); return S.lvl >= r.lv && S.cash >= r.cash && inv(S, r.main) >= r.mn && matSum(S, r.a, r.g) - r.mn >= r.an && matSum(S, r.b, r.g) >= r.bn; }
+function craft(S, id) { if (!canCraft(S, id)) return false; const r = recipe(id); S.cash -= r.cash; give(S, r.main, -r.mn); takeMat(S, r.a, r.g, r.an); takeMat(S, r.b, r.g, r.bn); give(S, id); gainXp(S, 5 + r.g * 12); return true; }
+function reforge(S, main) { const M = MATS[main]; if (matSum(S, M.mat, M.g) - inv(S, main) < 3) return false; takeMat(S, M.mat, M.g, 3, main); give(S, main); return true; }   // 3 个同类换 1 个指定
+function refine(S, c, g) { if (g > 4 || matSum(S, c, g) < 5) return null; takeMat(S, c, g, 5); const id = matId(c, Math.random() * 12 | 0, g + 1); give(S, id); return id; }   // 5 个升 1 阶
+function equip(S, id) { const G = GEARS[id]; if (!G || !inv(S, id) || S.lvl < GLV[G.g]) return false; if (S.eq[G.slot]) give(S, S.eq[G.slot]); give(S, id, -1); S.eq[G.slot] = id; return true; }
+const curioN = (S, k) => { const i = Object.keys(CITY).indexOf(k); return CURIO.filter((_, q) => S.dex.includes(`c${i}_${q}`)).length; }, MUS = [5, 12, 20];
+function museum(S, k) { const m = S.mus[k] || 0; if (m >= 3 || curioN(S, k) < MUS[m]) return false; S.mus[k] = m + 1; return true; }
+function stockOf(S, k, now) { const C = CITY[k], day = Math.floor(now / (6 * HR)), ids = Object.keys(GEARS), g = k == 'home' ? Math.min(2, S.lvl / 7 | 0) : C.g, ci = Object.keys(CITY).indexOf(k), out = []; for (let i = 0; out.length < 8 && i < 60; i++) { const t = Math.max(0, g - (i % 3 == 2 ? 1 : 0)), id = `g${hash(day * 97 + i * 13 + ci * 1009) * 18 | 0}_${hash(day * 31 + i * 57 + ci * 2003) * 6 | 0}_${t}`; if (!out.includes(id)) out.push(id); } return out; }
+const foodOf = (k, now) => { const ci = Object.keys(CITY).indexOf(k), day = Math.floor(now / (6 * HR)); return [0, 1, 2, 3].flatMap(f => [0, 1].map(j => `f${f}_${hash(day * 7 + f * 91 + j * 17 + ci * 503) * [10, 8, 6, 6][f] | 0}_${Math.min(3, Math.max(0, Math.ceil(CITY[k].g / 2) - j))}`)); };
+const reqVal = (S, [k, v]) => k == 'cash' ? [S.cash, v, '信用点'] : k == 'lvl' ? [S.lvl, v, '等级'] : k == 'tot' ? [total(S), v, '战斗属性总和'] : k == 'cx' ? [S.cx, v, '犯罪经验'] : k == 'beat' ? [S.beat[v] || 0, 1, `击败${NPC.find(n => n.key == v).n}`] : k == 'port' ? [impLv(S, 'port'), v, '安装深潜接口'] : [inv(S, k), v, ITEMS[k].n];
+const canStory = S => STORYQ[S.story] && STORYQ[S.story].req.every(r => { const [a, b] = reqVal(S, r); return a >= b; });
+function doStory(S) { if (!canStory(S)) return false; const m = STORYQ[S.story]; for (const [k, v] of m.req) if (k == 'cash') S.cash -= v; else if (ITEMS[k]) give(S, k, -v); S.cash += m.pay; S.story++; log(S, `主线完成：${m.n}，获得 ${fmt(m.pay)} 信用点。`); return true; }
+if (typeof module != 'undefined') module.exports = { MIN, HR, ITEMS, CRIMES, GYMS, HOUSES, EDU, NPC, IMP, STORYQ, JOBS, TRIP, newState, sync, explore, recipe, canCraft, craft, reforge, refine, equip, stockOf, foodOf, museum, curioN, matSum, eff, arOf, total_, cap, tripMs, crime, crimeChance, train, gymOk, attack, spoil, payday, install, canImp, useItem, doStory, canStory, total, maxE, maxN, fmt, inv, give, price, stop, buyAt };
