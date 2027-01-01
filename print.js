@@ -1,0 +1,20 @@
+// 借忆之城：打印页。左边是手上的图纸，右边（手机上在图纸下面）是这张图纸的材料和打印按钮
+const prTier = S => { const top = ptier(S); return Math.min(ST_.ct ?? top, top); }, prOwn = S => BPK.filter(k => inv(S, 'bp_' + k)).sort((a, b) => { const o = Object.keys(SLOTS), q = k => o.indexOf(KIND[k.split('_')[0]][3]) * 1e4 + +k.split('_')[0] * 10 + +k.split('_')[1]; return q(a) - q(b); });
+// 打印要的东西：[名字, 有几个, 要几个, 图标]
+const prNeed = (S, id) => { const r = recipe(id), h = inv(S, r.main); return [[MATS[r.main].n, h, r.mn, r.main], [`任意${GRADE[r.g]}${CAT[r.a][0]}`, Math.max(0, matSum(S, r.a, r.g) - Math.min(h, r.mn)), r.an, r.a], [`任意${GRADE[r.g]}${CAT[r.b][0]}`, matSum(S, r.b, r.g), r.bn, r.b], ['信用点', S.cash, r.cash, '']]; };
+const prSt = (S, id) => { const L = prNeed(S, id); return L.slice(0, 3).some(x => x[1] < x[2]) ? '缺材料' : S.cash < L[3][2] ? '钱不够' : S.lvl < GEARS[id].lv ? `要 ${GEARS[id].lv} 级` : ''; };
+function prDet(k, t) {
+  const [ki, mi] = k.split('_'), K = KIND[ki], id = `g${ki}_${mi}_${t}`, G = GEARS[id + '@' + S.pl], r = recipe(id), h = inv(S, r.main), no = prSt(S, id), W = QWP();
+  return `<div class="pd_ cut"><div class="ph_">${ic('g' + k + '_0')}<div><b>${GEARS[id].sn}</b><small>${SLOTS[K[3]]}，${GLV[t]} 级装备，图纸还有 ${inv(S, 'bp_' + k)} 张</small></div></div><div class="hv">${G.d.split('，').map(x => `<u>${x}</u>`).join('')}</div>
+  <h3>需要</h3>${prNeed(S, id).map(([n, a, b], i) => `<p class="pn_ ${a < b ? 'lk' : ''}"><span>${n}</span><b>${i == 3 ? fmt(b) : `${fmt(a)} / ${b}`}</b></p>`).join('')}
+  ${res ? `<div style="height:10px"></div>${resBox()}` : ''}<div class="bt">${btn(no || '打印', 'make:' + id, { c: 'c', off: !canCraft(S, id) })}${h < r.mn ? btn(`换 1 个${MATS[r.main].n}`, 'reforge:' + r.main, { c: 'o', s: `用 3 个其他${GRADE[t]}${CAT[r.a][0]}`, off: matSum(S, r.a, t) - h < 3 }) : ''}</div>
+  <h3>打出来的品质</h3><div class="pq_">${W.map((p, i) => `<span style="--g:${GCOL[i]}"><b>${p}%</b>${GRADE[i]}</span>`).join('')}</div></div>`;
+}
+P2.craft = () => {
+  const top = ptier(S), t = prTier(S), nx = GLV[top + 1], tab = ['shop', 'up'].includes(ST_.pj) ? ST_.pj : 'make', own = prOwn(S), on = own.includes(ST_.cb) ? ST_.cb : own[0]; let B = '';
+  if (tab == 'make') B = `${top ? `<div class="hv pt_"><span class="mu">打几级的</span>${GLV.slice(0, top + 1).map((v, i) => `<button data-do="prt:${i}" class="${i == t ? 'on' : ''}">${v} 级</button>`).join('')}</div>` : ''}${own.length ? `<div class="pl_" style="--n:${own.length}">${own.map(k => { const id = `g${k}_${t}`, no = prSt(S, id); return `<button class="pb_ ${k == on ? 'on' : ''}" data-do="bpk:${k}" aria-expanded="${k == on}">${ic('g' + k + '_0')}<b>${bpn(k).slice(0, -2)}<small>${SLOTS[KIND[k.split('_')[0]][3]]}，图纸 ${inv(S, 'bp_' + k)} 张</small></b><i class="${no ? '' : 'ok'}">${no || '可打印'}</i></button>${k == on ? prDet(k, t) : ''}`; }).join('')}</div>` : `${resBox()}<p>手上没有图纸。可以去图纸摊买，也可以在探索、战斗和深井里找到。</p><div class="bt">${btn('去图纸摊', 'prj:shop')}</div>`}${vcBox()}`;
+  if (tab == 'shop') B = `${resBox()}<p class="mu">每 6 小时换一批，一张图纸打一件。探索、打赢对手、下深井也能找到，打败城市首领必得一张。</p><div class="ls">${bpShop(now()).map(k => row(bpn(k), `${SLOTS[KIND[k.split('_')[0]][3]]}，你有 ${inv(S, 'bp_' + k)} 张`, btn(fmt(bpCost(S, k)), 'bpbuy:' + k, { off: S.cash < bpCost(S, k) }), '#g' + k + '_0')).join('')}</div>`;
+  if (tab == 'up') B = `${resBox()}<p class="mu">5 个同类同品质的材料，合成 1 个高一档的。</p><div class="ls">${CK.flatMap(k => [0, 1, 2, 3, 4].filter(g => matSum(S, k, g) >= 5).map(g => row(`${GRADE[g]}${CAT[k][0]} ×${matSum(S, k, g)}`, `5 个换 1 个${GRADE[g + 1]}${CAT[k][0]}`, btn('升阶', `refine:${k}:${g}`)))).join('') || '<p>现在没有够数的材料。去城市里探索能找到。</p>'}</div>`;
+  return `<div class="w"><div class="plv"><p><b>打印 ${S.pl} 级</b><span>${fmt(S.px)}/${fmt(pneed(S.pl))}</span></p>${bar(S.px, pneed(S.pl))}<small class="mu">${nx ? `现在最高能打 ${GLV[top]} 级装备，打印 ${nx} 级解锁 ${nx} 级装备。` : '等级越高，装备属性越好。'}</small></div>${seg('prj', [['make', `打印`], ['shop', '图纸摊'], ['up', '材料升阶']], tab)}${B}</div>`;
+};
+Object.assign(A2, { prj(k) { ST_.pj = k; }, prt(t) { ST_.ct = +t; }, bpk(k) { ST_.cb = k; ST_.pj = 'make'; page = 'craft'; setTimeout(() => document.querySelector('.pb_.on')?.scrollIntoView({ block: 'nearest' }), 0); } });
